@@ -8,6 +8,9 @@
 # TrimUI's own config, read from their 1.0.1 kernel (the IKCONFIG copy in
 # boot.fex), made again with olddefconfig in this tree, then changed for
 # ZyperOS:
+# - the initramfs (BLK_DEV_INITRD): the card boots rootswitch, /rdinit in
+#   the slot's initramfs.cpio.gz, which mounts the slot's root. TrimUI's
+#   config has none: their kernel mounts its root from root= itself;
 # - built in, for the first frame and the controls: the display (sunxi-drm,
 #   its DSI, the combo D-PHY, panel-dsi), the microSD, squashfs (LZ4, gzip,
 #   xz, zstd), exFAT and FAT, the PMIC's regulators, power key, battery and
@@ -119,6 +122,7 @@ CONFIG_CPUSETS=y
 CONFIG_CGROUP_DEVICE=y
 CONFIG_CGROUP_CPUACCT=y
 CONFIG_NAMESPACES=y
+CONFIG_BLK_DEV_INITRD=y
 CONFIG_EXPERT=y
 # CONFIG_SYSFS_SYSCALL is not set
 # CONFIG_FHANDLE is not set

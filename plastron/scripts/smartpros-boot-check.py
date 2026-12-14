@@ -29,6 +29,16 @@ lights: when that fails, the handheld stays dark, as if it had not turned on.
    no partition), and its boot loader is the committed one.
 5. The check fails on boot0's values: the defconfig with them, and the
    committed SPL with them in its struct or in its code.
+6. The kernel takes the initramfs the boot script hands it: boot-slot.cmd
+   loads the slot's initramfs.cpio.gz and boots rdinit=/rdinit (rootswitch,
+   which mounts the slot's root), and the kernel's config has
+   BLK_DEV_INITRD, which TrimUI's own config, where this one started, has
+   not. Without it the kernel skips the initramfs, finds no root= and
+   panics ("VFS: Unable to mount root fs"), restarting 10 s later, the
+   panel dark: 1.1.2-rc.2's card. With SMARTPROS_IMG, slot a's kernel on the
+   image's boot partition has the initramfs's code (its "Initramfs unpacking
+   failed" line, there with BLK_DEV_INITRD alone); the defconfig without it
+   fails.
 
 Host Python, no device."""
 import lzma
@@ -42,6 +52,9 @@ BOARD = os.path.join(ROOT, 'plastron', 'buildroot', 'board', 'smartpros')
 PATCH = os.path.join(BOARD, 'u-boot', 'patches', '0001-trimui-smartpros-board.patch')
 BIN = os.path.join(BOARD, 'bootloader', 'u-boot-sunxi-with-spl.bin')
 GENIMAGE = os.path.join(BOARD, 'genimage.cfg')
+KCONFIG = os.path.join(BOARD, 'linux', 'smartpros_defconfig')
+BOOTSLOT = os.path.join(BOARD, 'boot-slot.cmd')
+UNPACK = b'Initramfs unpacking failed'
 
 # Mainline's A523 boards' LPDDR4 values (radxa-cubie-a5e_defconfig,
 # avaota-a1_defconfig); TPR2 at its default, 0
@@ -181,6 +194,78 @@ def fit_offset(spl_len):
     return (max(RAW_SECTOR, spl_len // 512) + (128 - 8) * 2 + 16) * 512 - 128 * 1024
 
 
+def initrd_problems(kconfig, bootslot):
+    probs = []
+    if 'rdinit=/rdinit' in bootslot and 'initramfs.cpio.gz' in bootslot:
+        if not re.search(r'^CONFIG_BLK_DEV_INITRD=y$', kconfig, re.M):
+            probs.append('boot-slot.cmd boots rdinit=/rdinit, the defconfig has no CONFIG_BLK_DEV_INITRD=y')
+        if re.search(r'^# CONFIG_RD_GZIP is not set$', kconfig, re.M):
+            probs.append('the initramfs is gzip, the defconfig turns CONFIG_RD_GZIP off')
+    return probs
+
+
+def fat_file(part, path):
+    """A file's bytes from a FAT16 partition's image, by its 8.3 path, or None"""
+    bps, = struct.unpack_from('<H', part, 11)
+    spc = part[13]
+    res, = struct.unpack_from('<H', part, 14)
+    nfats = part[16]
+    nroot, = struct.unpack_from('<H', part, 17)
+    fatsz, = struct.unpack_from('<H', part, 22)
+    if not bps or not spc or not fatsz:
+        return None
+    fat = part[res * bps:(res + fatsz) * bps]
+    root = (res + nfats * fatsz) * bps
+    data = root + nroot * 32
+    csize = spc * bps
+
+    def chain(c):
+        out = []
+        while 2 <= c < 0xfff8 and len(out) < 0x10000:
+            out.append(part[data + (c - 2) * csize:data + (c - 1) * csize])
+            c, = struct.unpack_from('<H', fat, c * 2)
+        return b''.join(out)
+
+    d = part[root:data]
+    names = path.strip('/').split('/')
+    for i, n in enumerate(names):
+        base, _, ext = n.upper().partition('.')
+        want = (base.ljust(8) + ext.ljust(3)).encode()
+        hit = None
+        for off in range(0, len(d) - 31, 32):
+            e = d[off:off + 32]
+            if e[0] == 0:
+                break
+            if e[0] == 0xe5 or e[11] == 0x0f:
+                continue
+            if e[:11] == want:
+                hit = e
+                break
+        if hit is None:
+            return None
+        clus, = struct.unpack_from('<H', hit, 26)
+        size, = struct.unpack_from('<I', hit, 28)
+        d = chain(clus)
+        if i == len(names) - 1:
+            return d[:size]
+    return None
+
+
+def check_image_kernel(path):
+    name = os.path.basename(path)
+    opener = lzma.open if path.endswith('.xz') else open
+    with opener(path, 'rb') as f:
+        head = f.read(1 << 20)
+        ent_lba, = struct.unpack_from('<Q', head, 512 + 72)
+        start, end = struct.unpack_from('<QQ', head, ent_lba * 512 + 32)
+        f.seek(start * 512)
+        part = f.read((end - start + 1) * 512)
+    image = fat_file(part, '/a/Image')
+    check(image is not None and len(image) > 1 << 20, '%s: slot a\'s kernel on the boot partition read' % name)
+    check(image is not None and UNPACK in image,
+          '%s: slot a\'s kernel takes an initramfs (BLK_DEV_INITRD)' % name)
+
+
 def check_image(path, blob):
     if path.endswith('.xz'):
         with lzma.open(path) as f:
@@ -286,9 +371,21 @@ def main():
     check(n >= 4 and spl_problems(bytes(mutated)) != [],
           'the SPL with boot0\'s TPR11 and TPR12 in its code fails (%d instructions changed)' % n)
 
+    # 6. The kernel takes the boot script's initramfs
+    with open(KCONFIG) as f:
+        kconfig = f.read()
+    with open(BOOTSLOT) as f:
+        bootslot = f.read()
+    probs = initrd_problems(kconfig, bootslot)
+    check(not probs, 'the kernel takes the initramfs boot-slot.cmd boots (rdinit=/rdinit)%s' %
+          ('' if not probs else ': ' + '; '.join(probs)))
+    check(initrd_problems(kconfig.replace('CONFIG_BLK_DEV_INITRD=y\n', ''), bootslot) != [],
+          'the defconfig without CONFIG_BLK_DEV_INITRD=y fails')
+
     img = os.environ.get('SMARTPROS_IMG', '')
     if img:
         check_image(img, blob)
+        check_image_kernel(img)
 
     if fails:
         print('check-smartpros-boot: %d failed' % fails)
