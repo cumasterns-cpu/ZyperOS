@@ -1,0 +1,125 @@
+#!/bin/sh
+# A test build's start log, for a Smart Pro S with no screen and no console:
+# where the start stops, on the card's boot partition (SMARTSBOOT, zylog/),
+# which a computer reads.
+#
+# The files are made with the image, at their full size and filled with
+# newlines: zylog/1-steps.txt, 1-dmesg.txt and 1-end.txt for the first start,
+# 2-* for the next (the first start's are kept). This writes into them
+# straight through the partition's device, at their place on it
+# (/usr/lib/zyperos/zylog.conf: the name, its first sector, its size), and
+# syncs. So the FAT is never mounted to write, nothing in it but those files'
+# bytes changes, and init.d/smartpros mounts it at /boot read-only, as
+# always.
+#
+#   zylog step N CMD...  inittab's sysinit steps: N's start and end, with
+#                        /proc/uptime, in the steps file and the kernel's log,
+#                        and in the RTC's general-purpose word 6 (0x5a4c,
+#                        "ZL", N, 0 started or 1 done), which keeps it over a
+#                        restart and a power-off (U-Boot's diag-reset.txt)
+#   zylog begin          after the mounts: the files, every 3 s for 3 min:
+#                        the steps, the kernel's log; every 30 s and at the
+#                        end, the system's state
+CONF=/usr/lib/zyperos/zylog.conf
+DEV=/dev/mmcblk0p1
+W=/tmp/zylog
+GP=0x07090100
+
+up() { cut -d' ' -f1 /proc/uptime 2> /dev/null || echo -; }
+
+mark() { devmem $((GP + 0x18)) 32 $(printf '0x5a4c%02x%02x' $1 $2) 2> /dev/null || :; }
+
+# This start's set: 1, or 2 when the first start's steps file has more than
+# its newlines
+run() {
+	[ -f $W/run ] && { cat $W/run; return; }
+	set -- $(sed -n 's/^1-steps.txt //p' $CONF)
+	if [ -n "$1" ] && [ "$(dd if=$DEV bs=512 skip=$1 count=1 2> /dev/null | head -c 1 | od -An -tx1)" != " 0a" ]; then
+		echo 2
+	else
+		echo 1
+	fi
+}
+
+# put NAME FILE: FILE at NAME's place, the rest of it newlines
+put() {
+	set -- $(sed -n "s/^$(cat $W/run)-$1 //p" $CONF) $2
+	[ -n "$2" ] || return
+	{ head -c $(( $2 - 64 )) $3; printf '\n=== %s s ===\n' "$(up)"; cat $W/nl; } | head -c $2 > $W/out
+	dd if=$W/out of=$DEV bs=512 seek=$1 conv=notrunc 2> /dev/null
+	sync
+}
+
+say() {
+	echo "$(up) $*" >> $W/steps 2> /dev/null
+	echo "zylog: $*" > /dev/kmsg 2> /dev/null
+}
+
+state() {
+	echo "== uptime"; cat /proc/uptime
+	echo "== rtc gp0-gp7 (0x07090100)"
+	for o in 0 4 8 12 16 20 24 28; do devmem $((GP + o)) 32 2>&1; done
+	echo "== cmdline"; cat /proc/cmdline
+	echo "== mounts"; cat /proc/mounts
+	echo "== partitions"; cat /proc/partitions
+	echo "== sfdisk -d /dev/mmcblk0"; sfdisk -d /dev/mmcblk0 2>&1
+	echo "== /dev/mmcblk*, /sys/class/block"; ls -l /dev/mmcblk* 2>&1; ls /sys/class/block 2>&1
+	echo "== ps"; ps w 2>&1
+	echo "== /tmp"; ls -la /tmp 2>&1
+	for f in /tmp/boot-times /tmp/zyperos-no-start.txt /tmp/zyperos-no-start /tmp/sppad.log /tmp/splash-stage; do
+		echo "== $f"; cat $f 2>&1
+	done
+	echo "== /boot, /boot/closed"; ls -la /boot /boot/closed 2>&1
+	echo "== df"; df 2>&1
+	echo "== drm"; ls -la /dev/dri 2>&1; for c in /sys/class/drm/card*-*; do echo "$c $(cat $c/status $c/enabled 2> /dev/null)"; done
+	echo "== backlight"; for b in /sys/class/backlight/*; do echo "$b $(cat $b/brightness $b/actual_brightness $b/bl_power 2> /dev/null)"; done
+	echo "== free"; free 2>&1
+	for f in $(find /tmp /mnt/SDCARD -maxdepth 4 -name 'zyperos.log*' 2> /dev/null | head -3); do
+		echo "== $f (its end)"; tail -c 60000 $f
+	done
+}
+
+begin() {
+	mkdir -p $W
+	[ -b $DEV ] && [ -r $CONF ] || { say "no $DEV or $CONF: no log on the card"; return; }
+	run > $W/run.new && mv $W/run.new $W/run
+	yes '' 2> /dev/null | head -c 262144 > $W/nl
+	say "begin: set $(cat $W/run) on $DEV"
+	(
+		i=0
+		while [ $i -lt 60 ]; do
+			dmesg > $W/dmesg 2>&1
+			put dmesg.txt $W/dmesg
+			put steps.txt $W/steps
+			if [ $(( i % 10 )) = 0 ]; then
+				state > $W/end 2>&1
+				put end.txt $W/end
+			fi
+			sleep 3
+			i=$(( i + 1 ))
+		done
+		say "end: 3 min"
+		state > $W/end 2>&1
+		put end.txt $W/end
+		dmesg > $W/dmesg 2>&1
+		put dmesg.txt $W/dmesg
+		put steps.txt $W/steps
+	) < /dev/null > /dev/null 2>&1 &
+}
+
+case "$1" in
+step)
+	n=$2
+	shift 2
+	mkdir -p $W 2> /dev/null
+	mark $n 0
+	say "start $n: $*"
+	"$@"
+	rc=$?
+	say "done $n: status $rc"
+	mark $n 1
+	exit $rc
+	;;
+begin) begin ;;
+*) echo "usage: $0 step N CMD... | begin" >&2; exit 1 ;;
+esac
