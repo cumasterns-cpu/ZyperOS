@@ -30,6 +30,33 @@
 #include "cmdline.h"
 #include "rootwrite.h"
 
+#ifdef ZYMARK
+#include <sys/mman.h>
+/* A test build only (-DZYMARK=<address>): how far rootswitch got, in a
+ * register that keeps it over a restart and a power-off, for a handheld with
+ * no console (the Smart Pro S's RTC general-purpose word 6, 0x07090118),
+ * through /dev/mem: 0x5253 ("RS"), the step, the wait for the root in 100 ms
+ * units. 1 started, 2 the root's device there, 3 mounted, 4 handing over to
+ * /sbin/init; e1 no root device, e2 no mount, e3 no switch, e4 no init */
+static void zymark(unsigned step, unsigned waited_ms)
+{
+	int fd = open("/dev/mem", O_RDWR | O_SYNC | O_CLOEXEC);
+	volatile uint32_t *p;
+
+	if (fd < 0)
+		return;
+	p = mmap(NULL, 4096, PROT_READ | PROT_WRITE, MAP_SHARED, fd, ZYMARK & ~4095UL);
+	close(fd);
+	if (p == MAP_FAILED)
+		return;
+	p[(ZYMARK & 4095) / 4] = 0x52530000u | (step & 0xff) << 8 |
+				 (waited_ms / 100 > 255 ? 255 : waited_ms / 100);
+	munmap((void *)p, 4096);
+}
+#else
+#define zymark(step, waited_ms) do { } while (0)
+#endif
+
 #define ROOT_LABEL "plastron-root"
 #define GAMES_LABEL "zyperos"
 #define BOOT_LABEL "boot"
@@ -206,18 +233,33 @@ int main(void)
 			close(fd);
 	}
 
+	zymark(1, 0);
 	read_cmdline(cmdline, sizeof cmdline);
 	named = root_from_cmdline(cmdline, device, sizeof device);
-	/* The card is probed alongside the rest of the boot: up to 3 s */
-	for (i = 0; i < 600; i++) {
+	/*
+	 * The card is probed alongside the rest of the boot, and comes when its
+	 * host and its card are up: within 3 s on the Brick; up to 20 s, as a
+	 * board's card may come later (a host whose probe waits on the PMIC's
+	 * regulators, a UHS card's tuning). The wait ends as soon as it is there
+	 */
+	for (i = 0; i < 4000; i++) {
 		if (named ? stat(device, &info) == 0 : find_partition(ROOT_LABEL, device, sizeof device))
 			break;
 		usleep(5000);
 	}
-	if (i == 600) {
-		say(named ? "no root partition where the boot script says" : "no partition named " ROOT_LABEL);
+	if (i == 4000) {
+		zymark(0xe1, i * 5);
+		say(named ? "no root partition where the boot script says, after 20 s" :
+			    "no partition named " ROOT_LABEL ", after 20 s");
 		for (;;)
 			pause();
+	}
+	zymark(2, i * 5);
+	if (i >= 600) {
+		char late[96];
+
+		snprintf(late, sizeof late, "the root partition came after %d ms", i * 5);
+		say(late);
 	}
 	if (update_from_cmdline(cmdline))
 		root_update(device);
@@ -225,20 +267,25 @@ int main(void)
 	/* squashfs, read-only: half the bytes to read, the boot's files packed
 	 * together at its front (board/brick/squashfs-sort.txt) */
 	if (mount(device, "/root", "squashfs", MS_RDONLY, NULL) != 0) {
+		zymark(0xe2, i * 5);
 		say("can't mount the root partition");
 		for (;;)
 			pause();
 	}
 
+	zymark(3, i * 5);
 	/* /dev comes along; then the new root takes the place of this one */
 	mount("/dev", "/root/dev", NULL, MS_MOVE, NULL);
 	if (chdir("/root") != 0 || mount(".", "/", NULL, MS_MOVE, NULL) != 0 ||
 	    chroot(".") != 0 || chdir("/") != 0) {
+		zymark(0xe3, i * 5);
 		say("can't switch to the root partition");
 		for (;;)
 			pause();
 	}
+	zymark(4, i * 5);
 	execl("/sbin/init", "init", (char *)NULL);
+	zymark(0xe4, i * 5);
 	say("no /sbin/init on the root partition");
 	for (;;)
 		pause();
