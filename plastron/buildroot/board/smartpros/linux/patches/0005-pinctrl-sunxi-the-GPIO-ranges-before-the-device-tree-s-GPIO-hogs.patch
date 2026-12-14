@@ -1,0 +1,81 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: plastron
+Date: Mon, 14 Dec 2026 20:00:00 -0300
+Subject: [PATCH] pinctrl-sunxi: the GPIO ranges before the device tree's GPIO
+ hogs. gpiochip_add_data() sets up the tree's gpio-hog lines itself
+ (of_gpiochip_add(), of_gpiochip_scan_gpios()), and a hog's setup reaches
+ its pin through the pin controller's GPIO ranges (pinctrl_gpio_set_config(),
+ then pinctrl_gpio_direction_output()). The BSP adds those ranges only after
+ gpiochip_add_data() returns, so a hog finds none and gets -EPROBE_DEFER, and
+ so does every probe of the pin controller, for good. The Smart Pro S's tree
+ hogs PK12, PK16 and PK18 (the pads' and the LEDs' power) and PH12 (the
+ rumble motor) on the main PIO, so that PIO never probed, and nothing on its
+ pins either: neither SD host (the microSD and the Wi-Fi), nor the panel.
+ TrimUI's own tree has no hogs (their system drives those pins from
+ user space), so their kernel never met it. The ranges now come from the
+ chip's of_gpio_ranges_fallback, which gpiolib calls in of_gpiochip_add()
+ before the hogs, for a tree without gpio-ranges (all of ours). Mainline's
+ gpiolib has the same order: a driver's own ranges (gpiochip_add_pin_ranges())
+ before it hogs a line (gpiochip_hog_lines())
+
+---
+--- a/bsp/drivers/pinctrl/pinctrl-sunxi.c
++++ b/bsp/drivers/pinctrl/pinctrl-sunxi.c
+@@ -2453,6 +2453,34 @@
+ 	return domain;
+ }
+ 
++/*
++ * The pins' GPIO ranges, which gpiolib asks for itself (the chip's
++ * of_gpio_ranges_fallback) inside gpiochip_add_data(), before it sets up
++ * the device tree's gpio-hog lines: a hog reaches its pin through these
++ * ranges (pinctrl_gpio_set_config(), pinctrl_gpio_direction_output()).
++ * Added after gpiochip_add_data() instead, a hog found no range and got
++ * -EPROBE_DEFER, and with it every probe of this pin controller, so
++ * nothing on its pins ever probed.
++ */
++static int sunxi_pinctrl_add_pin_ranges(struct gpio_chip *chip,
++					struct device_node *np)
++{
++	struct sunxi_pinctrl *pctl = gpiochip_get_data(chip);
++	int i, ret;
++
++	for (i = 0; i < pctl->desc->npins; i++) {
++		const struct sunxi_desc_pin *pin = pctl->desc->pins + i;
++
++		ret = gpiochip_add_pin_range(chip, dev_name(pctl->dev),
++					     pin->pin.number - pctl->desc->pin_base,
++					     pin->pin.number, 1);
++		if (ret)
++			return ret;
++	}
++
++	return 0;
++}
++
+ int sunxi_bsp_pinctrl_init_with_variant(struct platform_device *pdev,
+ 				    const struct sunxi_pinctrl_desc *desc,
+ 				    unsigned long variant)
+@@ -2568,21 +2596,12 @@
+ 	pctl->chip->label = dev_name(&pdev->dev);
+ 	pctl->chip->parent = &pdev->dev;
+ 	pctl->chip->base = pctl->desc->pin_base;
++	pctl->chip->of_gpio_ranges_fallback = sunxi_pinctrl_add_pin_ranges;
+ 
+ 	ret = gpiochip_add_data(pctl->chip, pctl);
+ 	if (ret)
+ 		return ret;
+ 
+-	for (i = 0; i < pctl->desc->npins; i++) {
+-		const struct sunxi_desc_pin *pin = pctl->desc->pins + i;
+-
+-		ret = gpiochip_add_pin_range(pctl->chip, dev_name(&pdev->dev),
+-					     pin->pin.number - pctl->desc->pin_base,
+-					     pin->pin.number, 1);
+-		if (ret)
+-			goto gpiochip_error;
+-	}
+-
+ 	ret = of_clk_get_parent_count(node);
+ 	clk = devm_clk_get(&pdev->dev, ret == 1 ? NULL : "apb");
+ 	if (IS_ERR(clk)) {

@@ -8,7 +8,9 @@ CHECKS += check-smartpros-boot
 #| code), U-Boot's FIT where SPL reads it from a 128 KiB start, `genimage.cfg` the boot loader 128 KiB
 #| into a GPT card; boot0's values in the defconfig, the struct or the code fail it.
 #| `SMARTPROS_IMG=<image>` also reads an image's boot area (a GPT's entries before 128 KiB, nothing at
-#| 8 KiB, the committed boot loader at 128 KiB). Host Python, no device
+#| 8 KiB, the committed boot loader at 128 KiB). With a gpio-hog in the dts, a kernel patch has the BSP's
+#| pinctrl-sunxi.c add its GPIO ranges before gpiolib sets the hogs up (of_gpio_ranges_fallback); without
+#| it the pin controller's probe defers for good and no SD host probes. Host Python, no device
 
 # The Smart Pro S's boot loader and its DRAM values (plastron/scripts/smartpros-boot-check.py)
 check-smartpros-boot:
