@@ -1,0 +1,292 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: plastron
+Date: Mon, 14 Dec 2026 01:00:00 -0300
+Subject: [PATCH] A test build for the Smart Pro S, which has no serial
+ console: how far the kernel gets, in the RTC's general-purpose registers,
+ which keep their values over a reset, a panic's restart and a power-off,
+ where DRAM may not. The kernel's first instruction, each stage of
+ start_kernel and kernel_init, each initcall, the first oops or SError (pc,
+ lr, ESR), the panic's message and time, and a time kept current each
+ second until the system has been up 45 s after /rdinit. U-Boot reads them
+ at the next start. A clean restart or power-off clears them. Registers 0
+ to 5; the BSP's RTC driver keeps 6 and 7. Never for a release.
+
+---
+
+--- a/arch/arm64/kernel/head.S
++++ b/arch/arm64/kernel/head.S
+@@ -90,6 +90,13 @@
+ 	 */
+ SYM_CODE_START(primary_entry)
+ 	bl	preserve_boot_args
++	/*
++	 * A Smart Pro S test build: the kernel entered (init/main.c,
++	 * zymark). The RTC's general-purpose register 0, with the MMU off
++	 */
++	mov_q	x0, 0x07090100
++	mov_q	x1, 0x5a010000
++	str	w1, [x0]
+ 	bl	init_kernel_el			// w0=cpu_boot_mode
+ 	adrp	x23, __PHYS_OFFSET
+ 	and	x23, x23, MIN_KIMG_ALIGN - 1	// KASLR offset, defaults to 0
+
+--- a/arch/arm64/kernel/traps.c
++++ b/arch/arm64/kernel/traps.c
+@@ -7,6 +7,9 @@
+  */
+ 
+ #include <linux/bug.h>
++
++/* A Smart Pro S test build: init/main.c */
++void zy_mark_fault(struct pt_regs *regs, unsigned long esr);
+ #include <linux/context_tracking.h>
+ #include <linux/signal.h>
+ #include <linux/personality.h>
+@@ -215,6 +218,7 @@
+ 	raw_spin_lock_irqsave(&die_lock, flags);
+ 
+ 	oops_enter();
++	zy_mark_fault(regs, err);
+ 
+ 	console_verbose();
+ 	bust_spinlocks(1);
+@@ -890,6 +894,7 @@
+ 	if (regs)
+ 		__show_regs(regs);
+ 
++	zy_mark_fault(regs, esr);
+ 	nmi_panic(regs, "Asynchronous SError Interrupt");
+ 
+ 	cpu_park_loop();
+
+--- a/init/main.c
++++ b/init/main.c
+@@ -26,6 +26,126 @@
+ #include <linux/ioport.h>
+ #include <linux/init.h>
+ #include <linux/initrd.h>
++
++/*
++ * A Smart Pro S test build: how far the kernel gets, in the RTC's
++ * general-purpose registers (0x07090100), which keep their values over a
++ * reset, a panic's restart and a power-off, where DRAM may not. U-Boot reads
++ * them at the next start and writes them to the card. The BSP's RTC driver
++ * uses registers 6 and 7 (the reboot flag, the boot reason) and restores 0
++ * after its access check; these are 0 to 5:
++ *   0: 0x5a, the stage, the time in 10 ms units (bit 15: of the panic,
++ *      in 100 ms units), kept current each second until the system is up
++ *   1: the initcall that runs, as an offset from _text
++ *   2, 5, 3: the first oops or SError: pc and lr (offsets from _text, bit
++ *      31 when outside the kernel) and the ESR
++ *   4: the panic message's first two and last two characters
++ * A clean restart or power-off clears them.
++ */
++#include <asm/fixmap.h>
++#include <asm/ptrace.h>
++#include <asm/sections.h>
++#include <linux/reboot.h>
++#include <linux/sched/clock.h>
++#include <linux/timer.h>
++
++#define ZY_RTC_GP	0x07090100UL
++
++static void __iomem *zy_gp;
++static u32 zy_stage;
++static u64 zy_rdinit_ns;
++static struct timer_list zy_beat;
++
++static void zy_reg(int n, u32 v)
++{
++	if (zy_gp)
++		writel_relaxed(v, zy_gp + 4 * n);
++}
++
++static u32 zy_time(u64 ns, u64 unit)
++{
++	u64 t = div64_u64(ns, unit);
++
++	return t > 0x7fff ? 0x7fff : (u32)t;
++}
++
++void zy_mark(u32 stage)
++{
++	zy_stage = stage;
++	zy_reg(0, 0x5a000000 | (stage << 16) | zy_time(local_clock(), 10000000));
++}
++
++static u32 zy_off(unsigned long a)
++{
++	if (a >= (unsigned long)_text && a < (unsigned long)_end)
++		return (u32)(a - (unsigned long)_text);
++
++	return 0x80000000 | (u32)(a & 0x7fffffff);
++}
++
++void zy_mark_fault(struct pt_regs *regs, unsigned long esr)
++{
++	static bool done;
++
++	if (done || !regs)
++		return;
++	done = true;
++	zy_reg(2, zy_off(instruction_pointer(regs)));
++	zy_reg(5, zy_off(regs->regs[30]));
++	zy_reg(3, (u32)esr);
++}
++
++void zy_mark_panic(const char *msg, int len)
++{
++	u32 v;
++
++	while (len > 0 && msg[len - 1] == '\n')
++		len--;
++	if (len < 2)
++		return;
++	v = (u8)msg[0] | (u8)msg[1] << 8 | (u8)msg[len - 2] << 16 | (u32)(u8)msg[len - 1] << 24;
++	zy_reg(4, v);
++	zy_reg(0, 0x5a000000 | (zy_stage << 16) | 0x8000 | zy_time(local_clock(), 100000000));
++}
++
++/* Each second, the time; 45 s after /rdinit runs, the system is up */
++static void zy_beat_fn(struct timer_list *t)
++{
++	if (zy_rdinit_ns && local_clock() - zy_rdinit_ns > 45ULL * NSEC_PER_SEC) {
++		zy_mark(0x10);
++		return;
++	}
++	zy_mark(zy_stage);
++	mod_timer(&zy_beat, jiffies + HZ);
++}
++
++static int zy_reboot(struct notifier_block *nb, unsigned long code, void *data)
++{
++	int i;
++
++	del_timer(&zy_beat);
++	for (i = 0; i < 6; i++)
++		zy_reg(i, 0);
++	return NOTIFY_DONE;
++}
++
++static struct notifier_block zy_reboot_nb = {
++	.notifier_call = zy_reboot,
++};
++
++static void __init zy_mark_init(void)
++{
++	zy_gp = (void __iomem *)set_fixmap_offset_io(FIX_EARLYCON_MEM_BASE, ZY_RTC_GP);
++	zy_mark(0x02);
++}
++
++static void __init zy_beat_start(void)
++{
++	timer_setup(&zy_beat, zy_beat_fn, 0);
++	mod_timer(&zy_beat, jiffies + HZ);
++	register_reboot_notifier(&zy_reboot_nb);
++	pr_info("zymark: progress in the RTC's general-purpose registers\n");
++}
+ #include <linux/memblock.h>
+ #include <linux/acpi.h>
+ #include <linux/bootconfig.h>
+@@ -938,6 +1058,7 @@
+ 	char *command_line;
+ 	char *after_dashes;
+ 
++	zy_mark_init();
+ 	set_task_stack_end_magic(&init_task);
+ 	smp_setup_processor_id();
+ 	debug_objects_early_init();
+@@ -957,6 +1078,7 @@
+ 	pr_notice("%s", linux_banner);
+ 	early_security_init();
+ 	setup_arch(&command_line);
++	zy_mark(0x03);
+ 	setup_boot_config();
+ 	setup_command_line(command_line);
+ 	setup_nr_cpu_ids();
+@@ -992,6 +1114,7 @@
+ 	sort_main_extable();
+ 	trap_init();
+ 	mm_init();
++	zy_mark(0x04);
+ 	poking_init();
+ 	ftrace_init();
+ 
+@@ -1044,6 +1167,7 @@
+ 	timekeeping_init();
+ 	kfence_init();
+ 	time_init();
++	zy_mark(0x05);
+ 
+ 	/*
+ 	 * For best initial stack canary entropy, prepare it after:
+@@ -1134,6 +1258,7 @@
+ 	kcsan_init();
+ 
+ 	/* Do the rest non-__init'ed, we're now alive */
++	zy_mark(0x06);
+ 	arch_call_rest_init();
+ 
+ 	prevent_tail_call_optimization();
+@@ -1295,6 +1420,7 @@
+ 	if (initcall_blacklisted(fn))
+ 		return -EPERM;
+ 
++	zy_reg(1, zy_off((unsigned long)fn));
+ 	do_trace_initcall_start(fn);
+ 	ret = fn();
+ 	do_trace_initcall_finish(fn, ret);
+@@ -1404,7 +1530,10 @@
+ 	driver_init();
+ 	init_irq_proc();
+ 	do_ctors();
++	zy_beat_start();
++	zy_mark(0x09);
+ 	do_initcalls();
++	zy_mark(0x0a);
+ }
+ 
+ static void __init do_pre_smp_initcalls(void)
+@@ -1524,6 +1653,8 @@
+ 	do_sysctl_args();
+ 
+ 	if (ramdisk_execute_command) {
++		zy_rdinit_ns = local_clock();
++		zy_mark(0x0b);
+ 		ret = run_init_process(ramdisk_execute_command);
+ 		if (!ret)
+ 			return 0;
+@@ -1598,10 +1729,12 @@
+ 	init_mm_internals();
+ 
+ 	rcu_init_tasks_generic();
++	zy_mark(0x07);
+ 	do_pre_smp_initcalls();
+ 	lockup_detector_init();
+ 
+ 	smp_init();
++	zy_mark(0x08);
+ 	sched_init_smp();
+ 
+ 	padata_init();
+
+--- a/kernel/panic.c
++++ b/kernel/panic.c
+@@ -24,6 +24,9 @@
+ #include <linux/delay.h>
+ #include <linux/kexec.h>
+ #include <linux/panic_notifier.h>
++
++/* A Smart Pro S test build: init/main.c */
++void zy_mark_panic(const char *msg, int len);
+ #include <linux/sched.h>
+ #include <linux/sysrq.h>
+ #include <linux/init.h>
+@@ -296,6 +299,7 @@
+ 	va_start(args, fmt);
+ 	len = vscnprintf(buf, sizeof(buf), fmt, args);
+ 	va_end(args);
++	zy_mark_panic(buf, len);
+ 
+ 	if (len && buf[len - 1] == '\n')
+ 		buf[len - 1] = '\0';

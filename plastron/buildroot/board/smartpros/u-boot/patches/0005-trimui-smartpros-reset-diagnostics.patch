@@ -1,0 +1,378 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: plastron
+Date: Mon, 14 Dec 2026 01:00:00 -0300
+Subject: [PATCH] A diagnostic boot loader for the TrimUI Smart Pro S, which has
+ no serial console, for a kernel that stops before the panel lights. The
+ test build's kernel marks how far it gets in the RTC's general-purpose
+ registers, which keep their values over a reset and a power-off; U-Boot
+ marks its own jump there, leaves known patterns in eight reserved 64 KiB
+ blocks of DRAM and starts the watchdog at 16 s. At the next start, when
+ the registers hold a run's marks, it writes diag-reset.txt to the boot
+ partition (the marks, the watchdogs' and the PMIC's registers, what DRAM
+ kept, where the kernel's first line is in DRAM, a 640 MiB DRAM test), and
+ kernel-log.bin and dram-hit.bin when there is anything in them; then it
+ clears the marks and stops, the backlight blinking once every two seconds.
+ A run that got 45 s past /rdinit counts as up, and the start goes on.
+
+---
+--- a/board/sunxi/board.c
++++ b/board/sunxi/board.c
+@@ -11,6 +11,7 @@
+  */
+ 
+ #include <clock_legacy.h>
++#include <command.h>
+ #include <dm.h>
+ #include <env.h>
+ #include <hang.h>
+@@ -50,7 +51,17 @@
+ #include <spl.h>
+ #include <sy8106a.h>
+ #include <asm/setup.h>
++#include <cpu_func.h>
++#include <dm/uclass.h>
++#include <linux/bitops.h>
++#include <power/pmic.h>
++#include <vsprintf.h>
+ 
++#ifndef CONFIG_XPL_BUILD
++/* The Smart Pro S test build's reset diagnostics, below */
++static void zy_capture(void);
++#endif
++
+ DECLARE_GLOBAL_DATA_PTR;
+ 
+ void i2c_init_board(void)
+@@ -195,6 +206,9 @@
+ 	__maybe_unused int id_pfr1, ret;
+ 
+ 	gd->bd->bi_boot_params = (PHYS_SDRAM_0 + 0x100);
++#ifndef CONFIG_XPL_BUILD
++	zy_capture();
++#endif
+ 
+ #if !defined(CONFIG_ARM64) && !defined(CONFIG_MACH_SUNIV)
+ 	asm volatile("mrc p15, 0, %0, c0, c1, 1" : "=r"(id_pfr1));
+@@ -864,6 +878,255 @@
+ 	setup_environment(gd->fdt_blob);
+ 
+ 	return 0;
++}
++
++#ifndef CONFIG_XPL_BUILD
++/*
++ * A diagnostic build for the TrimUI Smart Pro S, which has no serial
++ * console, for a kernel that stops before the panel lights.
++ *
++ * The kernel of this build marks how far it gets in the RTC's general-
++ * purpose registers 0 to 5 (its patch 0004): they keep their values over a
++ * reset, a panic's restart and a power-off. U-Boot marks its own jump to
++ * the kernel there too, and leaves known patterns in eight 64 KiB blocks of
++ * DRAM, which the kernel's tree reserves. At the next start, when the
++ * registers hold a run's marks, U-Boot writes diag-reset.txt to the boot
++ * partition: the marks, the watchdogs' and the PMIC's registers, how much
++ * of each pattern block DRAM kept, where in DRAM the kernel's first line
++ * is, and a test of 640 MiB of DRAM; kernel-log.bin (the printk buffer of
++ * this build's kernel) and dram-hit.bin (around the first line, found
++ * elsewhere) when there is anything in them. Then it clears the marks and
++ * stops, blinking the backlight once every two seconds. A run that got 45 s
++ * past /rdinit counts as up: its file is written and the start goes on.
++ */
++#define ZY_RTC_GATE	0x0701020cUL	/* R_CCU: R_RTC bus gate, reset */
++#define ZY_GP(n)	(0x07090100UL + 4 * (n))
++#define ZY_WDT		0x02050000UL
++#define ZY_R_WDT	0x07020400UL
++#define ZY_KLOG		0x40fd3b38UL	/* this build's __log_buf: _text + 0xdd3b38 */
++#define ZY_KLOG_SIZE	0x20000
++#define ZY_TEXT		0x43200000UL	/* the file's text, before any load */
++#define ZY_BLOCK_SIZE	0x10000
++#define ZY_UB_MAGIC	0x4255595a	/* "ZYUB": U-Boot armed, no panic */
++#define ZY_TEST_LO	0x50000000UL
++#define ZY_TEST_HI	0x78000000UL
++
++static const unsigned long zy_blocks[] = {
++	0x42123000, 0x48123000, 0x50123000, 0x58123000,
++	0x60123000, 0x68123000, 0x70123000, 0x76123000,
++};
++
++static u32 zy_gp[8], zy_wdt[8], zy_rwdt[8];
++
++static void zy_rtc_open(void)
++{
++	setbits_le32(ZY_RTC_GATE, BIT(0) | BIT(16));
++	udelay(10);
++}
++
++/* The backlight's PWM pin, PD23, as a plain output */
++static void zy_backlight(int on)
++{
++	void *b = (void *)(0x02000000UL + 3 * 0x30);
++
++	clrsetbits_le32(b + 0x08, 0xfU << 28, 1U << 28);
++	clrsetbits_le32(b + 0x10, on ? 0 : BIT(23), on ? BIT(23) : 0);
++}
++
++static void zy_flash(int n, int on_ms, int off_ms)
++{
++	int i;
++
++	for (i = 0; i < n; i++) {
++		zy_backlight(1);
++		mdelay(on_ms);
++		zy_backlight(0);
++		mdelay(off_ms);
++	}
++}
++
++static u32 zy_pattern(unsigned long a)
++{
++	u32 x = (u32)a ^ 0x5a59c0de;
++
++	x ^= x << 13;
++	x ^= x >> 17;
++	x ^= x << 5;
++	return x;
++}
++
++/* What the registers say the previous run did, before this start runs */
++static void zy_capture(void)
++{
++	int i;
++
++	zy_rtc_open();
++	for (i = 0; i < 8; i++) {
++		zy_gp[i] = readl(ZY_GP(i));
++		zy_wdt[i] = readl(ZY_WDT + 4 * i);
++		zy_rwdt[i] = readl(ZY_R_WDT + 4 * i);
++	}
++}
++
++static bool zy_prev_run(void)
++{
++	u32 stage = (zy_gp[0] >> 16) & 0xff;
++
++	if (zy_gp[0] >> 24 != 0x5a)
++		return false;
++	if (!((stage >= 0x01 && stage <= 0x0b) || stage == 0x10 || stage == 0xf1))
++		return false;
++	return zy_gp[4] == ZY_UB_MAGIC || (zy_gp[0] & 0x8000);
++}
++
++static const char *zy_stage_name(u32 stage)
++{
++	switch (stage) {
++	case 0x01: return "kernel entered (head.S)";
++	case 0x02: return "start_kernel";
++	case 0x03: return "setup_arch done";
++	case 0x04: return "mm_init done";
++	case 0x05: return "time_init done";
++	case 0x06: return "rest_init";
++	case 0x07: return "kernel_init, before smp_init";
++	case 0x08: return "smp_init done";
++	case 0x09: return "initcalls running";
++	case 0x0a: return "initcalls done";
++	case 0x0b: return "/rdinit started";
++	case 0x10: return "up 45 s after /rdinit";
++	case 0xf1: return "U-Boot jumped, no kernel mark";
++	}
++	return "?";
++}
++
++static int zy_fatwrite(const char *name, unsigned long addr, unsigned long len)
++{
++	char cmd[96];
++
++	snprintf(cmd, sizeof(cmd), "fatwrite mmc 0:1 0x%lx %s 0x%lx", addr, name, len);
++	return run_command(cmd, 0);
++}
++
++static void zy_report(void)
++{
++	char *s = (char *)ZY_TEXT, *e = s + 0x10000;
++	/* "Booting Linux on physical CPU 0x0", each byte one up */
++	static const u8 enc[] = "Cppujoh!Mjovy!po!qiztjdbm!DQV!1y1";
++	char needle[40];
++	unsigned long hits[4], nhits = 0, top, a, nz = 0, i;
++	u32 stage = (zy_gp[0] >> 16) & 0xff, t = zy_gp[0] & 0xffff;
++	bool up = stage == 0x10;
++	struct udevice *pmic;
++	int n, b, len = sizeof(enc) - 1;
++	u32 msg = zy_gp[4];
++
++	/* The kernel's first line, built here: U-Boot's image has no copy */
++	for (n = 0; n < len; n++)
++		needle[n] = enc[n] - 1;
++
++	s += snprintf(s, e - s, "card=smartpros.try.1\n");
++	s += snprintf(s, e - s, "stage=0x%02x %s\n", stage, zy_stage_name(stage));
++	if (t & 0x8000)
++		s += snprintf(s, e - s, "panic=1 panic_time_s=%u.%u\n", (t & 0x7fff) / 10, (t & 0x7fff) % 10);
++	else
++		s += snprintf(s, e - s, "panic=0 last_time_s=%u.%02u\n", t / 100, t % 100);
++	s += snprintf(s, e - s, "initcall_off=0x%08x\n", zy_gp[1]);
++	s += snprintf(s, e - s, "oops_pc_off=0x%08x oops_lr_off=0x%08x oops_esr=0x%08x\n",
++		      zy_gp[2], zy_gp[5], zy_gp[3]);
++	if (msg != ZY_UB_MAGIC && (t & 0x8000))
++		s += snprintf(s, e - s, "panic_text=%c%c..%c%c\n", msg & 0xff,
++			      (msg >> 8) & 0xff, (msg >> 16) & 0xff, msg >> 24);
++	for (n = 0; n < 8; n++)
++		s += snprintf(s, e - s, "gp%d=0x%08x\n", n, zy_gp[n]);
++	s += snprintf(s, e - s, "wdt=");
++	for (n = 0; n < 8; n++)
++		s += snprintf(s, e - s, "%08x ", zy_wdt[n]);
++	s += snprintf(s, e - s, "\nr_wdt=");
++	for (n = 0; n < 8; n++)
++		s += snprintf(s, e - s, "%08x ", zy_rwdt[n]);
++	s += snprintf(s, e - s, "\npmic=");
++	if (!uclass_get_device_by_driver(UCLASS_PMIC, DM_DRIVER_GET(axp_pmic), &pmic)) {
++		for (n = 0; n < 0x30; n++)
++			s += snprintf(s, e - s, "%02x%c", pmic_reg_read(pmic, n) & 0xff,
++				      (n & 15) == 15 ? '|' : ' ');
++	} else {
++		s += snprintf(s, e - s, "none");
++	}
++	s += snprintf(s, e - s, "\n");
++
++	if (!up) {
++		/* What DRAM kept over the reset, before anything else writes */
++		for (b = 0; b < ARRAY_SIZE(zy_blocks); b++) {
++			unsigned long same = 0, near = 0, zero = 0;
++
++			for (a = zy_blocks[b]; a < zy_blocks[b] + ZY_BLOCK_SIZE; a += 4) {
++				u32 v = readl(a), x = v ^ zy_pattern(a);
++
++				if (!x)
++					same++;
++				else if (hweight32(x) <= 4)
++					near++;
++				else if (!v)
++					zero++;
++			}
++			s += snprintf(s, e - s, "block%d=0x%08lx same=%lu near=%lu zero=%lu of=%u\n",
++				      b, zy_blocks[b], same, near, zero, ZY_BLOCK_SIZE / 4);
++		}
++		for (i = 0; i < ZY_KLOG_SIZE; i++)
++			nz += !!((u8 *)ZY_KLOG)[i];
++		s += snprintf(s, e - s, "klog_nonzero=%lu\n", nz);
++		top = gd->start_addr_sp - SZ_2M;
++		for (a = PHYS_SDRAM_0; a < top - len; a++) {
++			if (*(u8 *)a != 'B')
++				continue;
++			if (memcmp((void *)a, needle, len))
++				continue;
++			if (nhits < ARRAY_SIZE(hits))
++				hits[nhits] = a;
++			nhits++;
++		}
++		s += snprintf(s, e - s, "first_line_hits=%lu", nhits);
++		for (i = 0; i < nhits && i < ARRAY_SIZE(hits); i++)
++			s += snprintf(s, e - s, " 0x%08lx", hits[i]);
++		s += snprintf(s, e - s, "\n");
++		if (nz || nhits)
++			s += snprintf(s, e - s, "kernel-log.bin=%d\n",
++				      zy_fatwrite("kernel-log.bin", ZY_KLOG, ZY_KLOG_SIZE));
++		for (i = 0; i < nhits && i < ARRAY_SIZE(hits); i++) {
++			if (hits[i] >= ZY_KLOG && hits[i] < ZY_KLOG + ZY_KLOG_SIZE)
++				continue;
++			s += snprintf(s, e - s, "dram-hit.bin=%d\n",
++				      zy_fatwrite("dram-hit.bin", (hits[i] & ~0xfffUL) - 0x1000, 0x20000));
++			break;
++		}
++
++		/* Then DRAM itself: two passes of 640 MiB, the address as data */
++		for (n = 0; n < 2; n++) {
++			u64 inv = n ? ~0ULL : 0, bad = 0, first = 0, diff = 0;
++			u64 *p, *hi = (u64 *)min(ZY_TEST_HI, gd->start_addr_sp - SZ_64M);
++
++			for (p = (u64 *)ZY_TEST_LO; p < hi; p++)
++				*p = (u64)p ^ inv;
++			for (p = (u64 *)ZY_TEST_LO; p < hi; p++) {
++				u64 x = *p ^ ((u64)p ^ inv);
++
++				if (x) {
++					if (!bad++)
++						first = (u64)p;
++					diff |= x;
++				}
++			}
++			s += snprintf(s, e - s, "memtest%d=0x%lx-0x%lx bad=%llu first=0x%llx bits=0x%016llx\n",
++				      n, ZY_TEST_LO, (unsigned long)hi, bad, first, diff);
++		}
++	}
++
++	zy_fatwrite("diag-reset.txt", ZY_TEXT, s - (char *)ZY_TEXT);
++
++	/* Cleared: the next run's marks are its own. The BSP's boot reason too */
++	for (n = 0; n < 6; n++)
++		writel(0, ZY_GP(n));
++	writel(0, ZY_GP(7));
+ }
+ 
+ int board_late_init(void)
+@@ -871,10 +1134,55 @@
+ #ifdef CONFIG_USB_ETHER
+ 	usb_ether_init();
+ #endif
++	if (!zy_prev_run())
++		return 0;
+ 
++	zy_report();
++	if (((zy_gp[0] >> 16) & 0xff) == 0x10)
++		return 0;
++
++	/* Written: a blink every two seconds, and no start */
++	for (;;)
++		zy_flash(1, 1000, 1000);
++
+ 	return 0;
+ }
+ 
++/*
++ * The jump to the kernel: two flashes, the pattern blocks, U-Boot's mark,
++ * and the watchdog on at 16 s, resetting the whole system (as Linux's
++ * sunxi_wdt starts the A523's), so that a kernel that hangs before its
++ * watchdog driver comes up starts again.
++ */
++void board_quiesce_devices(void)
++{
++	void *w = (void *)ZY_WDT;
++	unsigned long a;
++	int b, n;
++
++	zy_flash(2, 200, 300);
++	for (b = 0; b < ARRAY_SIZE(zy_blocks); b++)
++		for (a = zy_blocks[b]; a < zy_blocks[b] + ZY_BLOCK_SIZE; a += 4)
++			writel(zy_pattern(a), a);
++	flush_dcache_all();
++	zy_rtc_open();
++	for (n = 1; n < 6; n++)
++		writel(0, ZY_GP(n));
++	writel(ZY_UB_MAGIC, ZY_GP(4));
++	writel(0x5af10000, ZY_GP(0));
++
++	clrsetbits_le32(w + 0x14, 0xf << 4, 0x16aa0000 | (0xb << 4));
++	clrsetbits_le32(w + 0x10, 0x3, 0x16aa0000 | 0x1);
++	setbits_le32(w + 0x14, 0x16aa0000 | BIT(0));
++	writel(BIT(0) | (0x0a57 << 1), w + 0x0c);
++}
++#else
++int board_late_init(void)
++{
++	return 0;
++}
++#endif
++
+ static void bluetooth_dt_fixup(void *blob)
+ {
+ 	/* Some devices ship with a Bluetooth controller default address.
+@@ -942,6 +1250,10 @@
+ 
+ 	bluetooth_dt_fixup(blob);
+ 	board_dt_fixup(blob);
++#ifndef CONFIG_XPL_BUILD
++	for (r = 0; r < ARRAY_SIZE(zy_blocks); r++)
++		fdt_add_mem_rsv(blob, zy_blocks[r], ZY_BLOCK_SIZE);
++#endif
+ 
+ #ifdef CONFIG_VIDEO_DT_SIMPLEFB
+ 	r = sunxi_simplefb_setup(blob);
