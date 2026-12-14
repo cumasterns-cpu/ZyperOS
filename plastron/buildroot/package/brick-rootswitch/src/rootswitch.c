@@ -36,25 +36,119 @@
  * register that keeps it over a restart and a power-off, for a handheld with
  * no console (the Smart Pro S's RTC general-purpose word 6, 0x07090118),
  * through /dev/mem: 0x5253 ("RS"), the step, the wait for the root in 100 ms
- * units. 1 started, 2 the root's device there, 3 mounted, 4 handing over to
- * /sbin/init; e1 no root device, e2 no mount, e3 no switch, e4 no init */
-static void zymark(unsigned step, unsigned waited_ms)
+ * units. 1 started, 2 the root's device there (5: found by its GPT name
+ * instead), 3 mounted, 4 handing over to /sbin/init; e1 no root device (and
+ * the SD hosts' state in word 5, zysd), e2 no mount, e3 no switch, e4 no
+ * init */
+static void zyword(unsigned long addr, uint32_t value)
 {
 	int fd = open("/dev/mem", O_RDWR | O_SYNC | O_CLOEXEC);
 	volatile uint32_t *p;
 
 	if (fd < 0)
 		return;
-	p = mmap(NULL, 4096, PROT_READ | PROT_WRITE, MAP_SHARED, fd, ZYMARK & ~4095UL);
+	p = mmap(NULL, 4096, PROT_READ | PROT_WRITE, MAP_SHARED, fd, addr & ~4095UL);
 	close(fd);
 	if (p == MAP_FAILED)
 		return;
-	p[(ZYMARK & 4095) / 4] = 0x52530000u | (step & 0xff) << 8 |
-				 (waited_ms / 100 > 255 ? 255 : waited_ms / 100);
+	p[(addr & 4095) / 4] = value;
 	munmap((void *)p, 4096);
+}
+
+static void zymark(unsigned step, unsigned waited_ms)
+{
+	zyword(ZYMARK, 0x52530000u | (step & 0xff) << 8 |
+	       (waited_ms / 100 > 255 ? 255 : waited_ms / 100));
+}
+
+static int zy_exists(const char *path)
+{
+	struct stat info;
+
+	return stat(path, &info) == 0;
+}
+
+/* Entries in a folder whose name starts with prefix ("" for all) */
+static int zy_count(const char *folder, const char *prefix)
+{
+	DIR *dir = opendir(folder);
+	struct dirent *entry;
+	int n = 0;
+
+	if (!dir)
+		return 0;
+	while ((entry = readdir(dir)))
+		if (entry->d_name[0] != '.' && !strncmp(entry->d_name, prefix, strlen(prefix)))
+			n++;
+	closedir(dir);
+	return n;
+}
+
+static int zy_regulator(const char *name)
+{
+	DIR *dir = opendir("/sys/class/regulator");
+	struct dirent *entry;
+	int found = 0;
+
+	if (!dir)
+		return 0;
+	while (!found && (entry = readdir(dir))) {
+		char path[300], line[64] = "";
+		FILE *f;
+
+		snprintf(path, sizeof path, "/sys/class/regulator/%s/name", entry->d_name);
+		if ((f = fopen(path, "r"))) {
+			if (fgets(line, sizeof line, f) && !strncmp(line, name, strlen(name)) &&
+			    (line[strlen(name)] == '\n' || !line[strlen(name)]))
+				found = 1;
+			fclose(f);
+		}
+	}
+	closedir(dir);
+	return found;
+}
+
+/*
+ * When no root came: the SD hosts' state, in the RTC's general-purpose word
+ * 5 (ZYMARK - 4), 0xc5 then: bits 0-2 mmc_host mmc0-mmc2 there, 3-5 a card
+ * on each, 6 mmcblk0, 7 4020000.sdmmc (the microSD's host) bound to its
+ * driver, 8 a regulator named axp2202-cldo3, 9 the host's platform device
+ * there, 10-14 the block devices (up to 31), 15 a regulator named sd-3v3,
+ * 16-23 the regulators (up to 255)
+ */
+static void zysd(void)
+{
+	uint32_t v = 0xc5000000u;
+	char path[64], card[16];
+	int h, n;
+
+	for (h = 0; h < 3; h++) {
+		snprintf(path, sizeof path, "/sys/class/mmc_host/mmc%d", h);
+		snprintf(card, sizeof card, "mmc%d:", h);
+		if (zy_exists(path))
+			v |= 1u << h;
+		if (zy_count(path, card))
+			v |= 1u << (3 + h);
+	}
+	if (zy_exists("/sys/block/mmcblk0"))
+		v |= 1u << 6;
+	if (zy_exists("/sys/bus/platform/devices/4020000.sdmmc/driver"))
+		v |= 1u << 7;
+	if (zy_regulator("axp2202-cldo3"))
+		v |= 1u << 8;
+	if (zy_exists("/sys/bus/platform/devices/4020000.sdmmc"))
+		v |= 1u << 9;
+	n = zy_count("/sys/class/block", "");
+	v |= (uint32_t)(n > 31 ? 31 : n) << 10;
+	if (zy_regulator("sd-3v3"))
+		v |= 1u << 15;
+	n = zy_count("/sys/class/regulator", "");
+	v |= (uint32_t)(n > 255 ? 255 : n) << 16;
+	zyword(ZYMARK - 4, v);
 }
 #else
 #define zymark(step, waited_ms) do { } while (0)
+#define zysd() do { } while (0)
 #endif
 
 #define ROOT_LABEL "plastron-root"
@@ -240,14 +334,34 @@ int main(void)
 	 * The card is probed alongside the rest of the boot, and comes when its
 	 * host and its card are up: within 3 s on the Brick; up to 20 s, as a
 	 * board's card may come later (a host whose probe waits on the PMIC's
-	 * regulators, a UHS card's tuning). The wait ends as soon as it is there
+	 * regulators, a UHS card's tuning). The wait ends as soon as it is there.
+	 * Where the boot script names a device that does not come, the slot's
+	 * root is also taken by its GPT name (plastron-root, or plastron-root-b
+	 * for partition 4), on whichever device the card came as
 	 */
-	for (i = 0; i < 4000; i++) {
-		if (named ? stat(device, &info) == 0 : find_partition(ROOT_LABEL, device, sizeof device))
-			break;
-		usleep(5000);
+	{
+		const char *label = named && device[strlen(device) - 1] == '4' ?
+				    ROOT_LABEL "-b" : ROOT_LABEL;
+		char other[300];
+
+		for (i = 0; i < 4000; i++) {
+			if (named ? stat(device, &info) == 0 : find_partition(ROOT_LABEL, device, sizeof device))
+				break;
+			if (named && find_partition(label, other, sizeof other)) {
+				char said[700];
+
+				snprintf(said, sizeof said, "%s did not come; the partition named %s is %s",
+					 device, label, other);
+				say(said);
+				snprintf(device, sizeof device, "%s", other);
+				zymark(5, i * 5);
+				break;
+			}
+			usleep(5000);
+		}
 	}
 	if (i == 4000) {
+		zysd();
 		zymark(0xe1, i * 5);
 		say(named ? "no root partition where the boot script says, after 20 s" :
 			    "no partition named " ROOT_LABEL ", after 20 s");
