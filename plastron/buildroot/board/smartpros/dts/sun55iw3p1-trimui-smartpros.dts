@@ -2019,23 +2019,42 @@
 	sunxi-dis-signal-vol-sw;
 };
 
-/* The microSD, the system's card: 4 bits, UHS up to SDR104 */
+/*
+ * The microSD, the system's card: 4 bits. A test build: high speed at
+ * 50 MHz and 3.3 V signalling only (no UHS, no voltage switch), its supply a
+ * fixed 3.3 V that is always on (cldo3, which the boot loader leaves on), so
+ * its host never waits on the PMIC's driver, and the card found by polling
+ * instead of the PF6 detect line
+ */
+/ {
+	reg_sd_3v3: sd-3v3 {
+		compatible = "regulator-fixed";
+		regulator-name = "sd-3v3";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		regulator-boot-on;
+		regulator-always-on;
+	};
+};
+
 &sdc0 {
-	max-frequency = <150000000>;
-	cd-gpios = <&pio PF 6 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
-	cd-used-24M;
-	cd-set-debounce = <1>;
-	sd-uhs-sdr50;
-	sd-uhs-ddr50;
-	sd-uhs-sdr104;
+	max-frequency = <50000000>;
+	/delete-property/ cd-gpios;
+	/delete-property/ cd-used-24M;
+	/delete-property/ cd-set-debounce;
+	/delete-property/ sd-uhs-sdr50;
+	/delete-property/ sd-uhs-ddr50;
+	/delete-property/ sd-uhs-sdr104;
 	no-sdio;
 	no-mmc;
+	broken-cd;
+	sunxi-dis-signal-vol-sw;
 	sunxi-power-save-mode;
-	vmmc-supply = <&reg_cldo3>;
-	vqmmc33sw-supply = <&reg_cldo3>;
-	vdmmc33sw-supply = <&reg_cldo3>;
-	vqmmc18sw-supply = <&reg_cldo1>;
-	vdmmc18sw-supply = <&reg_cldo1>;
+	vmmc-supply = <&reg_sd_3v3>;
+	vqmmc33sw-supply = <&reg_sd_3v3>;
+	vdmmc33sw-supply = <&reg_sd_3v3>;
+	/delete-property/ vqmmc18sw-supply;
+	/delete-property/ vdmmc18sw-supply;
 };
 
 /* The eMMC, TrimUI's own system: off, as in TrimUI's tree; ZyperOS never touches it */

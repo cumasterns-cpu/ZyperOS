@@ -25,7 +25,7 @@ Subject: [PATCH] A diagnostic boot loader for the TrimUI Smart Pro S, which has
  #include <dm.h>
  #include <env.h>
  #include <hang.h>
-@@ -50,7 +51,17 @@
+@@ -50,6 +51,16 @@
  #include <spl.h>
  #include <sy8106a.h>
  #include <asm/setup.h>
@@ -34,15 +34,14 @@ Subject: [PATCH] A diagnostic boot loader for the TrimUI Smart Pro S, which has
 +#include <linux/bitops.h>
 +#include <power/pmic.h>
 +#include <vsprintf.h>
- 
++
 +#ifndef CONFIG_XPL_BUILD
 +/* The Smart Pro S test build's reset diagnostics, below */
 +static void zy_capture(void);
 +#endif
-+
+ 
  DECLARE_GLOBAL_DATA_PTR;
  
- void i2c_init_board(void)
 @@ -195,6 +206,9 @@
  	__maybe_unused int id_pfr1, ret;
  
@@ -53,12 +52,10 @@ Subject: [PATCH] A diagnostic boot loader for the TrimUI Smart Pro S, which has
  
  #if !defined(CONFIG_ARM64) && !defined(CONFIG_MACH_SUNIV)
  	asm volatile("mrc p15, 0, %0, c0, c1, 1" : "=r"(id_pfr1));
-@@ -864,6 +878,255 @@
- 	setup_environment(gd->fdt_blob);
- 
+@@ -866,15 +880,324 @@
  	return 0;
-+}
-+
+ }
+ 
 +#ifndef CONFIG_XPL_BUILD
 +/*
 + * A diagnostic build for the TrimUI Smart Pro S, which has no serial
@@ -203,7 +200,7 @@ Subject: [PATCH] A diagnostic boot loader for the TrimUI Smart Pro S, which has
 +	for (n = 0; n < len; n++)
 +		needle[n] = enc[n] - 1;
 +
-+	s += snprintf(s, e - s, "card=smartpros.try.1\n");
++	s += snprintf(s, e - s, "card=smartpros.try.3\n");
 +	s += snprintf(s, e - s, "stage=0x%02x %s\n", stage, zy_stage_name(stage));
 +	if (t & 0x8000)
 +		s += snprintf(s, e - s, "panic=1 panic_time_s=%u.%u\n", (t & 0x7fff) / 10, (t & 0x7fff) % 10);
@@ -217,6 +214,21 @@ Subject: [PATCH] A diagnostic boot loader for the TrimUI Smart Pro S, which has
 +			      (msg >> 8) & 0xff, (msg >> 16) & 0xff, msg >> 24);
 +	for (n = 0; n < 8; n++)
 +		s += snprintf(s, e - s, "gp%d=0x%08x\n", n, zy_gp[n]);
++	/* Word 6: rootswitch's step ("RS") or the start's step ("ZL"), word 5
++	 * with 0xc5 on top: the SD hosts' state rootswitch found */
++	if (zy_gp[6] >> 16 == 0x5253)
++		s += snprintf(s, e - s, "rootswitch_step=0x%02x root_wait_s=%u.%u\n",
++			      (zy_gp[6] >> 8) & 0xff, (zy_gp[6] & 0xff) / 10, (zy_gp[6] & 0xff) % 10);
++	if (zy_gp[6] >> 16 == 0x5a4c)
++		s += snprintf(s, e - s, "start_step=%u %s\n", (zy_gp[6] >> 8) & 0xff,
++			      zy_gp[6] & 1 ? "done" : "started");
++	if (zy_gp[5] >> 24 == 0xc5)
++		s += snprintf(s, e - s, "sd_hosts=%u%u%u sd_cards=%u%u%u mmcblk0=%u sdc0_bound=%u sdc0_device=%u cldo3=%u sd3v3=%u block_devices=%u regulators=%u\n",
++			      zy_gp[5] & 1, (zy_gp[5] >> 1) & 1, (zy_gp[5] >> 2) & 1,
++			      (zy_gp[5] >> 3) & 1, (zy_gp[5] >> 4) & 1, (zy_gp[5] >> 5) & 1,
++			      (zy_gp[5] >> 6) & 1, (zy_gp[5] >> 7) & 1, (zy_gp[5] >> 9) & 1,
++			      (zy_gp[5] >> 8) & 1, (zy_gp[5] >> 15) & 1, (zy_gp[5] >> 10) & 31,
++			      (zy_gp[5] >> 16) & 0xff);
 +	s += snprintf(s, e - s, "wdt=");
 +	for (n = 0; n < 8; n++)
 +		s += snprintf(s, e - s, "%08x ", zy_wdt[n]);
@@ -306,10 +318,10 @@ Subject: [PATCH] A diagnostic boot loader for the TrimUI Smart Pro S, which has
 +	for (n = 0; n < 6; n++)
 +		writel(0, ZY_GP(n));
 +	writel(0, ZY_GP(7));
- }
- 
++}
++
  int board_late_init(void)
-@@ -871,10 +1134,55 @@
+ {
  #ifdef CONFIG_USB_ETHER
  	usb_ether_init();
  #endif
@@ -365,7 +377,7 @@ Subject: [PATCH] A diagnostic boot loader for the TrimUI Smart Pro S, which has
  static void bluetooth_dt_fixup(void *blob)
  {
  	/* Some devices ship with a Bluetooth controller default address.
-@@ -942,6 +1250,10 @@
+@@ -942,6 +1265,10 @@
  
  	bluetooth_dt_fixup(blob);
  	board_dt_fixup(blob);
