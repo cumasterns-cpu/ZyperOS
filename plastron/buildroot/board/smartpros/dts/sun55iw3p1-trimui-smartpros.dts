@@ -1484,32 +1484,14 @@
 	};
 
 	/*
-	 * Driven at boot as TrimUI's system drives them from user space:
-	 * trimui_inputd sets PK12 ("enable left pad gpio"), PK16 ("enable
-	 * right pad gpio") and PK18 ("enable led gpio") high, and runtrimui.sh
-	 * sets PH12 low ("rumble motor"). PK15, which runtrimui.sh's commented
-	 * "5V enable" lines name, stays as it is: TrimUI never drives it.
+	 * A test build: no gpio-hogs on this controller (PK12 and PK16, the
+	 * pads' power, PK18 the LEDs', PH12 the rumble motor's). The BSP's
+	 * pinctrl adds its pin ranges after gpiochip_add_data(), which takes
+	 * the hogs; a hog finds no range, defers, and the whole controller
+	 * defers for good, and with it everything on its pins: both SD hosts.
+	 * TrimUI's system drives these lines from user space (trimui_inputd
+	 * sets PK12, PK16 and PK18 high, runtrimui.sh PH12 low).
 	 */
-	pads-power {
-		gpio-hog;
-		gpios = <PK 12 GPIO_ACTIVE_HIGH>, <PK 16 GPIO_ACTIVE_HIGH>;
-		output-high;
-		line-name = "pads";
-	};
-
-	leds-power {
-		gpio-hog;
-		gpios = <PK 18 GPIO_ACTIVE_HIGH>;
-		output-high;
-		line-name = "leds";
-	};
-
-	rumble-motor {
-		gpio-hog;
-		gpios = <PH 12 GPIO_ACTIVE_HIGH>;
-		output-low;
-		line-name = "rumble";
-	};
 };
 
 &r_pio {

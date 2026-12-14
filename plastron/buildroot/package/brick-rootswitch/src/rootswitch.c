@@ -114,7 +114,8 @@ static int zy_regulator(const char *name)
  * on each, 6 mmcblk0, 7 4020000.sdmmc (the microSD's host) bound to its
  * driver, 8 a regulator named axp2202-cldo3, 9 the host's platform device
  * there, 10-14 the block devices (up to 31), 15 a regulator named sd-3v3,
- * 16-23 the regulators (up to 255)
+ * 16-22 the regulators (up to 127), 23 the main pin controller
+ * (2000000.pinctrl, both SD hosts' pins) bound to its driver
  */
 static void zysd(void)
 {
@@ -143,7 +144,9 @@ static void zysd(void)
 	if (zy_regulator("sd-3v3"))
 		v |= 1u << 15;
 	n = zy_count("/sys/class/regulator", "");
-	v |= (uint32_t)(n > 255 ? 255 : n) << 16;
+	v |= (uint32_t)(n > 127 ? 127 : n) << 16;
+	if (zy_exists("/sys/bus/platform/devices/2000000.pinctrl/driver"))
+		v |= 1u << 23;
 	zyword(ZYMARK - 4, v);
 }
 #else

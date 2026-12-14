@@ -200,7 +200,7 @@ Subject: [PATCH] A diagnostic boot loader for the TrimUI Smart Pro S, which has
 +	for (n = 0; n < len; n++)
 +		needle[n] = enc[n] - 1;
 +
-+	s += snprintf(s, e - s, "card=smartpros.try.3\n");
++	s += snprintf(s, e - s, "card=smartpros.try.4\n");
 +	s += snprintf(s, e - s, "stage=0x%02x %s\n", stage, zy_stage_name(stage));
 +	if (t & 0x8000)
 +		s += snprintf(s, e - s, "panic=1 panic_time_s=%u.%u\n", (t & 0x7fff) / 10, (t & 0x7fff) % 10);
@@ -223,12 +223,12 @@ Subject: [PATCH] A diagnostic boot loader for the TrimUI Smart Pro S, which has
 +		s += snprintf(s, e - s, "start_step=%u %s\n", (zy_gp[6] >> 8) & 0xff,
 +			      zy_gp[6] & 1 ? "done" : "started");
 +	if (zy_gp[5] >> 24 == 0xc5)
-+		s += snprintf(s, e - s, "sd_hosts=%u%u%u sd_cards=%u%u%u mmcblk0=%u sdc0_bound=%u sdc0_device=%u cldo3=%u sd3v3=%u block_devices=%u regulators=%u\n",
++		s += snprintf(s, e - s, "sd_hosts=%u%u%u sd_cards=%u%u%u mmcblk0=%u sdc0_bound=%u sdc0_device=%u cldo3=%u sd3v3=%u block_devices=%u regulators=%u main_pio_bound=%u\n",
 +			      zy_gp[5] & 1, (zy_gp[5] >> 1) & 1, (zy_gp[5] >> 2) & 1,
 +			      (zy_gp[5] >> 3) & 1, (zy_gp[5] >> 4) & 1, (zy_gp[5] >> 5) & 1,
 +			      (zy_gp[5] >> 6) & 1, (zy_gp[5] >> 7) & 1, (zy_gp[5] >> 9) & 1,
 +			      (zy_gp[5] >> 8) & 1, (zy_gp[5] >> 15) & 1, (zy_gp[5] >> 10) & 31,
-+			      (zy_gp[5] >> 16) & 0xff);
++			      (zy_gp[5] >> 16) & 0x7f, (zy_gp[5] >> 23) & 1);
 +	s += snprintf(s, e - s, "wdt=");
 +	for (n = 0; n < 8; n++)
 +		s += snprintf(s, e - s, "%08x ", zy_wdt[n]);
