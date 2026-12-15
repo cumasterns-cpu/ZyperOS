@@ -1235,6 +1235,7 @@ static void usage(void)
 	int i;
 	fprintf(stderr,
 		"usage: diatom --core <core.so> --rom <file> [--system <dir>] [--save <dir>]\n"
+		"              [--saves <dir>]     the game's battery save there, not in --save (RUN saves=)\n"
 		"              [--display <mode>] [--filter nearest|sharp|shimmerless]\n"
 		"              [--strength 0-100]  an old screen's filter, percent (crt, scanlines, lcd)\n"
 		"              [--channels stereo|mono|left|right]\n"
@@ -4638,6 +4639,8 @@ int main(int argc, char **argv)
 	 * and is the only thing that has made this loop miss a frame. */
 	const char *display = "stretch", *filter = "nearest";
 	const char *state_load = NULL, *state_exit = NULL, *firmware = NULL, *tap = NULL;
+	/* --saves: the game's battery save's folder, as RUN saves= gives it */
+	const char *saves_dir = NULL;
 	const char *preview_path = NULL, *cheevos_path = NULL, *card_path = NULL;
 	const char *sock = getenv("DIATOM_SOCKET");
 	const char *cores_dir = NULL;
@@ -4663,6 +4666,7 @@ int main(int argc, char **argv)
 		else if (!strcmp(argv[i], "--rom") && i + 1 < argc) rom_path = argv[++i];
 		else if (!strcmp(argv[i], "--system") && i + 1 < argc) g_policy.system_dir = argv[++i];
 		else if (!strcmp(argv[i], "--save") && i + 1 < argc) g_policy.save_dir = argv[++i];
+		else if (!strcmp(argv[i], "--saves") && i + 1 < argc) saves_dir = argv[++i];
 		else if (!strcmp(argv[i], "--language") && i + 1 < argc)
 			g_policy.language = language_from_code(argv[++i]);
 		else if (!strcmp(argv[i], "--frames") && i + 1 < argc) limit = strtol(argv[++i], NULL, 10);
@@ -4970,6 +4974,7 @@ int main(int argc, char **argv)
 			.stick_pad = stick_pad,
 			.lstick_dpad = lstick_dpad,
 			.pace_smooth = !strcmp(pace, "smooth"),
+			.saves = saves_dir,
 		};
 		int rc = run_session(&sn);
 		if (rc) return rc;

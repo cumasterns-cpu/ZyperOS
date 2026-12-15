@@ -14,6 +14,15 @@
  *     stored             4   the payload's bytes in this file
  *     <stored bytes>
  *     <trailer>              "DCHV", a length, achievement progress (save.c)
+ *     <save mark>       24   the game's battery save as the card had it when
+ *                            the state was written (save.c, since 1.1.2):
+ *                            "DSRM", flags, its size, its mtime in seconds
+ *
+ * The save mark is the file's last 24 bytes, so a reader finds it with one
+ * read at the end: the launcher, which resumes a game from its auto state
+ * only while the battery save is still the one the state was made with
+ * (ZyperOS's src/resumesave.h). A reader from before it never looks past
+ * the trailer, and a state without it is read as before.
  *
  * Packed because a state is mostly zeros and the card is the slow half of a
  * save: a PSP state was 40 MB for every quit (PPSSPP pads its size up to the
@@ -41,6 +50,13 @@
 #define SF_PROGRESS_MAGIC "DCHV"
 #define SF_PROGRESS_HDR   8u
 #define SF_PROGRESS_MAX   (1u << 20)
+
+/* The save mark: "DSRM", a little-endian u32 of flags, the battery save's
+ * size as a u64 and its mtime in seconds as an i64, both little-endian */
+#define SF_SAVEMARK_MAGIC "DSRM"
+#define SF_SAVEMARK       24u
+#define SF_SAVEMARK_KNOWN 1u      /* the game's battery save has a file name */
+#define SF_SAVEMARK_THERE 2u      /* and that file was there */
 
 typedef enum {
 	SF_OK,

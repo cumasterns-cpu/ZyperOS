@@ -8,8 +8,9 @@ stub core with a state big enough to pack (STUBCORE_STATE_PAD).
     every byte it serialized (the stub refuses a state with one changed)
   - a quick SAVE and LOAD while the game runs, on Diatom's thread, the same
   - a version 1 state, as every Diatom before wrote it, resumes as it did
-  - a state damaged or cut short is said and refused, and the game starts
-    from its beginning, as for any state that will not load
+  - a state damaged or cut short (into the core's bytes, past the save mark
+    at its end) is said and refused, and the game starts from its
+    beginning, as for any state that will not load
 
 Python has no LZ4 to unpack with, so the bytes' round trip is the stub's
 to judge, and the frame it carries on from. test/statefile_test.c holds the
@@ -30,6 +31,9 @@ if not (os.path.exists(BIN) and os.path.exists(STUB)):
     sys.exit(0)
 
 PAD = 1 << 20
+# The save mark, the file's last 24 bytes since 1.1.2: the battery save the
+# state goes with (src/statefile.h; test/savemark.py holds it)
+MARK = 24
 TMP = tempfile.mkdtemp(prefix="diatom-states-")
 ROM, LOG, ERR = f"{TMP}/A Game.stub", f"{TMP}/input.log", f"{TMP}/d.err"
 with open(ROM, "wb") as f:
@@ -123,8 +127,8 @@ try:
     check("its state is version 2, packed with LZ4, the core named where version 1 had it",
           h["magic"] == b"DIATOMST" and h["version"] == 2 and h["codec"] == 1
           and h["core"] == "diatom-stub", h)
-    check("its sizes: the core's bytes in full, the packed block, nothing else",
-          h["payload"] == 4 + PAD and h["len"] == 120 + h["stored"], h)
+    check("its sizes: the core's bytes in full, the packed block, then the save mark alone",
+          h["payload"] == 4 + PAD and h["len"] == 120 + h["stored"] + MARK, h)
     check(f"packed to a fraction: {h['len']} bytes for {120 + 4 + PAD}",
           h["stored"] < PAD // 4, h)
     check("the log says both sizes and what serialize, pack and write cost",
@@ -144,7 +148,7 @@ try:
     check("a quick SAVE while the game runs is answered SAVED", drain(30.0, "SAVED") is not None)
     hc = header(C)
     check("and written packed", hc["version"] == 2 and hc["codec"] == 1
-          and hc["len"] == 120 + hc["stored"] < PAD // 4, hc)
+          and hc["len"] == 120 + hc["stored"] + MARK < PAD // 4, hc)
     send(f"LOAD\tpath={C}")
     check("a quick LOAD of it is answered LOADED", drain(30.0, "LOADED") is not None)
     send("STOP")
@@ -172,7 +176,7 @@ try:
     for i in range(120 + 40, len(bad_bytes) - 40, 97):
         bad_bytes[i] ^= 0x5A
     open(bad, "wb").write(bad_bytes)
-    open(cut, "wb").write(good[:-10])
+    open(cut, "wb").write(good[:-(MARK + 10)])
     for path, why in ((bad, "damaged"), (cut, "cut short")):
         ok, first = run(f"\tresume={path}", 0.4)
         said = (f"state: {path} is damaged" in log() or f"state: {path} is truncated" in log()

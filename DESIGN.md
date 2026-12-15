@@ -12442,6 +12442,19 @@ device that made it (Syncthing's record), "Resume made with other BIOS
 files" when not, over "Started from the game's save" in **label** **text**
 (`src/dsbios.h`: the hash DSperate keeps in the state against the card's).
 
+**A resume made with another battery save.** Any game whose auto state was
+made with another battery save than the card has now (one put in over File
+Transfer or from a computer, one from another emulator, a save that Sync
+brought without its state) starts from that save, and says so the same way:
+"The game's save changed" over "Started from the game's save". A state
+holds the game's RAM, the cartridge's too on Gambatte, so resuming it
+brought the old save back and wrote it over the new one. Diatom ends every
+state with the save as the card had it, written after the save on the way
+out (its size and its mtime to the second, `diatom/src/statefile.h`), and
+the launcher compares it with one read at the state's end and one stat
+(`src/resumesave.h`). Sync carries a save and its state together, times
+kept, so a resume made on another handheld still resumes.
+
 **When** (my pick: Game End and Start). Never in a game: as a game starts
 Syncthing is stopped (SIGSTOP), so it costs no frame; as it ends it goes
 on and that game's folders are scanned at once. Before a start, a newer

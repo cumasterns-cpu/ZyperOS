@@ -49,6 +49,8 @@
 #include "remap.h"
 #include "rumble.h"
 #include "remapstore.h"
+#include "resumesave.h"
+#include "../diatom/include/diatom_save.h"
 #include "shelfbuild.h"
 #include "shots_screen.h"
 #include "shotname.h"
@@ -1012,6 +1014,10 @@ static void launch_on(app *a)
 	 * state was made with (ds_bios_fresh), with the device that made it */
 	bool core_fresh = false, bios_fresh = false;
 	char bios_from[64] = "";
+	/* And by its battery save (save_fresh, src/resumesave.h): the folder
+	 * that save is in, as RUN's saves= names it */
+	bool save_fresh = false;
+	char saves_dir[CFG_STR * 2 + 256] = "";
 	struct stat ds_before;
 	unsigned waited;
 	int n = 0;
@@ -1228,14 +1234,10 @@ static void launch_on(app *a)
 		/* Its battery save's folder (saves=): its system's in Saves/ where
 		 * it has one there or Sync syncs saves (src/syncd.h), else Saves/
 		 * as always, which an older Diatom keeps */
-		{
-			char sd[CFG_STR * 2 + 256];
-
-			sync_save_dir(a, a->sys_cursor, v->cursor, sd, sizeof sd);
-			if (strcmp(sd, save) && strlen(keys) + strlen(sd) + 8 <= sizeof keys)
-				snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%ssaves=%s",
-				         keys[0] ? "\t" : "", sd);
-		}
+		sync_save_dir(a, a->sys_cursor, v->cursor, saves_dir, sizeof saves_dir);
+		if (strcmp(saves_dir, save) && strlen(keys) + strlen(saves_dir) + 8 <= sizeof keys)
+			snprintf(keys + strlen(keys), sizeof keys - strlen(keys), "%ssaves=%s",
+			         keys[0] ? "\t" : "", saves_dir);
 		if (keys[0]) plat_resident_run_keys(keys);
 		rm_format(&sent, map, sizeof map);
 		plat_resident_map(strcmp(map, "identity") ? map : "");
@@ -1313,6 +1315,19 @@ static void launch_on(app *a)
 	 * the game from its own save, and where the resume was made said */
 	bios_fresh = !ds_fresh && !core_fresh && ds_bios_fresh(s, romfile, st);
 	if (bios_fresh) sync_state_from(a, a->sys_cursor, v->cursor, bios_from, sizeof bios_from);
+	/* Nor one made with another battery save than the card has now
+	 * (src/resumesave.h): one put in after it, the game from that save */
+	if (!ds_fresh && !core_fresh && !bios_fresh) {
+		char srm[sizeof saves_dir + 512];
+
+		/* The file Diatom reads, named by Diatom's own function, in the
+		 * folder it is handed both ways (RUN saves= and --saves) */
+		save_fresh = diatom_save_file(srm, sizeof srm, saves_dir[0] ? saves_dir : save, rom, ".srm") &&
+		             rsv_save_changed(st, srm);
+		if (save_fresh)
+			fprintf(stderr, "resumesave: %s: its battery save is not the one its auto state "
+			        "was made with: starting it from the save\n", romfile);
+	}
 	ds_had = ds_lang[0] && stat(st, &ds_before) == 0;
 	quick_bind(a, o, &v->list.items[v->cursor]);
 	/* The scratch, not the Auto card - see pause_preview_path. The card is
@@ -1390,7 +1405,7 @@ static void launch_on(app *a)
 	nq_clear(&g_nq);
 	/* Said as the game starts, ahead of anything else: why it is not where
 	 * it was left */
-	if (ds_fresh || core_fresh || bios_fresh) {
+	if (ds_fresh || core_fresh || bios_fresh || save_fresh) {
 		nq_item it;
 
 		memset(&it, 0, sizeof it);
@@ -1399,9 +1414,11 @@ static void launch_on(app *a)
 		if (bios_fresh && bios_from[0]) snprintf(it.head, sizeof it.head, T(S_POPUP_BIOS_HEAD_FROM), bios_from);
 		else
 			snprintf(it.head, sizeof it.head, "%s",
-			         ds_fresh ? T(S_POPUP_DSLANG_HEAD) : core_fresh ? T(S_POPUP_CORESTATE_HEAD) : T(S_POPUP_BIOS_HEAD));
+			         ds_fresh ? T(S_POPUP_DSLANG_HEAD) : core_fresh ? T(S_POPUP_CORESTATE_HEAD) :
+			         bios_fresh ? T(S_POPUP_BIOS_HEAD) : T(S_POPUP_SAVECHANGED_HEAD));
 		snprintf(it.body, sizeof it.body, "%s",
-		         ds_fresh ? T(S_POPUP_DSLANG_BODY) : core_fresh ? T(S_POPUP_CORESTATE_BODY) : T(S_POPUP_BIOS_BODY));
+		         ds_fresh ? T(S_POPUP_DSLANG_BODY) : core_fresh ? T(S_POPUP_CORESTATE_BODY) :
+		         bios_fresh ? T(S_POPUP_BIOS_BODY) : T(S_POPUP_SAVECHANGED_BODY));
 		nq_push(&g_nq, &it);
 	}
 	if (active[0] || (chv_count() > 0 && !first_play)) {
@@ -1459,7 +1476,7 @@ static void launch_on(app *a)
 		syncd_game_begin();
 		if (plat_resident_send(&(plat_game_run){
 		        .tag = s->tag, .core = core, .rom = rom,
-		        .resume = ds_fresh || core_fresh || bios_fresh || g_ctl_fresh ? "" : st,
+		        .resume = ds_fresh || core_fresh || bios_fresh || save_fresh || g_ctl_fresh ? "" : st,
 		        .exit_state = st, .preview = pv, .card = cf,
 		        .console = console, .cheevos = active[0] ? active : NULL })) {
 			int r;
@@ -1732,6 +1749,11 @@ static void launch_on(app *a)
 		argv[n++] = (char *)"--core";            argv[n++] = core;
 		argv[n++] = (char *)"--rom";             argv[n++] = rom;
 		argv[n++] = (char *)"--save";            argv[n++] = save;
+		/* Its battery save's folder, as RUN's saves= gives it: the same
+		 * file the resume was checked against (src/resumesave.h) */
+		if (saves_dir[0] && strcmp(saves_dir, save)) {
+			argv[n++] = (char *)"--saves";       argv[n++] = saves_dir;
+		}
 		argv[n++] = (char *)"--system";          argv[n++] = bios;
 		argv[n++] = (char *)"--language";        argv[n++] = (char *)lang_code(i18n_lang());
 		argv[n++] = (char *)"--display";
@@ -1756,7 +1778,7 @@ static void launch_on(app *a)
 			argv[n++] = (char *)aout_channels_wire(
 				aout_channels_for(g_channels, aout_dest_of(&cs, ""), plat_speaker_mono()));
 		}
-		if (!ds_fresh && !core_fresh && !bios_fresh && !g_ctl_fresh) {
+		if (!ds_fresh && !core_fresh && !bios_fresh && !save_fresh && !g_ctl_fresh) {
 			argv[n++] = (char *)"--load-state";  argv[n++] = st;
 		}
 		argv[n++] = (char *)"--state-on-exit";   argv[n++] = st;

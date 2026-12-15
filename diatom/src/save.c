@@ -32,6 +32,7 @@
 #endif
 #include <time.h>
 #include <unistd.h>
+#include "diatom_save.h"
 
 #include "cheevos.h"
 #include "diatom.h"
@@ -59,6 +60,9 @@ static uint8_t    *g_shadow;      /* what we last handed to the writer */
 static uint8_t    *g_staging;     /* the writer's private copy */
 static size_t      g_sram_size;
 static uint64_t    g_last_write;
+/* g_sram_path is this game's: set as its save is read in, kept past its
+ * shutdown for the state written after it (the save mark, state_build) */
+static bool        g_sram_named;
 
 /* Battery RAM a core sizes only after the game has started: dsperate-lr
  * gives a DS game its save chip at load when DSperate's save list names the
@@ -205,16 +209,13 @@ static void *writer(void *arg)
 	return arg;
 }
 
-/* Basename with the extension stripped. Used only for the standalone
- * defaults; a launcher passes explicit paths and never reaches this. */
-static void stem(const char *path, char *out, size_t n)
+/* This game's files in `dir`: its battery save and its clock, named as
+ * ZyperOS's launcher finds them (include/diatom_save.h) */
+static void name_files(const char *dir, const char *rom_path)
 {
-	const char *base = strrchr(path, '/');
-	const char *dot;
-
-	base = base ? base + 1 : path;
-	dot  = strrchr(base, '.');
-	snprintf(out, n, "%.*s", dot ? (int)(dot - base) : (int)strlen(base), base);
+	diatom_save_file(g_sram_path, sizeof g_sram_path, dir, rom_path, ".srm");
+	diatom_save_file(g_rtc_path, sizeof g_rtc_path, dir, rom_path, ".rtc");
+	g_sram_named = true;
 }
 
 /* The cartridge's clock read in, when the core keeps one apart and the
@@ -254,13 +255,13 @@ static void rtc_flush(void)
 
 bool diatom_save_init(diatom_core *c, const char *save_dir, const char *rom_path)
 {
-	char  name[512];
 	FILE *f;
 
 	/* A new game: its files' names looked at again (card_path) */
 	pthread_mutex_lock(&g_card_mx);
 	g_ncard = 0;
 	pthread_mutex_unlock(&g_card_mx);
+	g_sram_named = false;
 	if (!c->get_memory_data || !c->get_memory_size || !rom_path) return true;
 
 	g_sram_size = c->get_memory_size(RETRO_MEMORY_SAVE_RAM);
@@ -269,11 +270,7 @@ bool diatom_save_init(diatom_core *c, const char *save_dir, const char *rom_path
 	/* Measured: SRAM size is per GAME, not per system. Probotector reports 0,
 	 * Final Fantasy on the same core reports 8 KB. A game with no battery must
 	 * produce no file at all rather than an empty one. */
-	stem(rom_path, name, sizeof name);
-	snprintf(g_sram_path, sizeof g_sram_path, "%s/%s.srm",
-	         save_dir ? save_dir : ".", name);
-	snprintf(g_rtc_path, sizeof g_rtc_path, "%s/%s.rtc",
-	         save_dir ? save_dir : ".", name);
+	name_files(save_dir, rom_path);
 	rtc_load(c);
 
 	g_late_core = NULL;
@@ -422,6 +419,34 @@ void diatom_save_shutdown(void)
 	g_rtc_core = NULL;
 }
 
+/* The save mark at `t` (statefile.h): the game's battery save as the card
+ * has it now. A stat, after the save is written: on the way out the save
+ * is flushed first (diatom_save_shutdown) and the state written after it,
+ * so the mark is the save the state goes with, never one a moment older. */
+static void save_mark(uint8_t *t)
+{
+	struct stat st;
+	uint32_t flags = 0;
+	uint64_t size = 0;
+	int64_t mtime = 0;
+	int i;
+
+	if (g_sram_named) {
+		flags = SF_SAVEMARK_KNOWN;
+		if (!stat(g_sram_path, &st)) {
+			flags |= SF_SAVEMARK_THERE;
+			size = (uint64_t)st.st_size;
+			mtime = (int64_t)st.st_mtime;
+		}
+	}
+	memcpy(t, SF_SAVEMARK_MAGIC, 4);
+	for (i = 0; i < 4; i++) t[4 + i] = (uint8_t)(flags >> (8 * i));
+	for (i = 0; i < 8; i++) {
+		t[8 + i] = (uint8_t)(size >> (8 * i));
+		t[16 + i] = (uint8_t)((uint64_t)mtime >> (8 * i));
+	}
+}
+
 /* A state as its file holds it before it is packed - header, the core's
  * bytes, the achievement trailer - in one malloc'd buffer: serialized here, on
  * the frame thread, between two frames, so it is one frame's state. The
@@ -448,7 +473,7 @@ static uint8_t *state_build(diatom_core *c, size_t *len, size_t *core_n)
 	 * and never sees it (diatom_cheevos_progress_restore) */
 	prog = diatom_cheevos_progress_size();
 
-	buf = malloc(SF_HEADER + n + (prog ? SF_PROGRESS_HDR + prog : 0));
+	buf = malloc(SF_HEADER + n + (prog ? SF_PROGRESS_HDR + prog : 0) + SF_SAVEMARK);
 	if (!buf) return NULL;
 
 	if (!c->serialize(buf + SF_HEADER, n)) {
@@ -469,6 +494,9 @@ static uint8_t *state_build(diatom_core *c, size_t *len, size_t *core_n)
 		if (!diatom_cheevos_progress_save(t + SF_PROGRESS_HDR, prog)) prog = 0;
 	}
 	*len = SF_HEADER + n + (prog ? SF_PROGRESS_HDR + prog : 0);
+	/* Last, after the trailer: the save this state goes with */
+	save_mark(buf + *len);
+	*len += SF_SAVEMARK;
 	*core_n = n;
 	return buf;
 }

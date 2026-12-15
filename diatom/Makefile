@@ -676,6 +676,17 @@ check-savesdir:
 	@python3 test/savesdir.py
 .PHONY: check-savesdir
 
+# The save mark (src/statefile.h), end to end against the stub core with
+# battery RAM in its states: every state ends with the battery save as the
+# card has it after the way out (the save written first, the state after
+# it), so ZyperOS's launcher can tell a save put in since from its own.
+# Part of check, as every check above.
+check: check-savemark
+check-savemark:
+	$(FRESH_IF_BUILT)
+	@python3 test/savemark.py
+.PHONY: check-savemark
+
 # The frame for the launcher's card of a game with no art: written once, a
 # minute into play, never over one already there, and not before the minute
 check-cardframe:
