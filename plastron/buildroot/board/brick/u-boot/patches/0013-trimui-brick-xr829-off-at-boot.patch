@@ -1,0 +1,44 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: plastron
+Date: Mon, 14 Dec 2026 12:00:00 -0300
+Subject: [PATCH] The XR829's power (BLDO1) set to 3.3 V and left off at boot,
+ as TrimUI's boot loader leaves it (sys_config's bldo1_vol = 3300, which its
+ U-Boot switches off), for the TrimUI Brick and the boards on its boot loader.
+ The LDO table came from a running TrimUI system with its Wi-Fi on, so it
+ switched the Wi-Fi and Bluetooth chip on at every start, before the kernel
+ held its enables (PL5, PL2) low, and the kernel's regulator cleanup switched
+ it off again seconds later. Its drivers are its one owner from now on, and
+ the chip has power only after its enable is held low
+
+---
+ board/sunxi/board.c | 12 +++++++++++-
+ 1 file changed, 11 insertions(+), 1 deletion(-)
+
+diff --git a/board/sunxi/board.c b/board/sunxi/board.c
+--- a/board/sunxi/board.c
++++ b/board/sunxi/board.c
+@@ -595,13 +595,23 @@ void sunxi_board_init(void)
+ 	 * 0x93-0x9f, then enables 0x90 and 0x91), read from the PMIC there;
+ 	 * ALDO2 at 3.3 V, as in TrimUI's boot-time table. TrimUI's boot0 turns
+ 	 * these on before the kernel; the kernel expects them on.
++	 *
++	 * All but BLDO1 (0x90 bit 4), the XR829's power (wlan_power1 and
++	 * bt_power1 in the device tree): 3.3 V and off, as TrimUI's boot
++	 * loader leaves it (sys_config's bldo1_vol = 3300; its U-Boot switches
++	 * a rail of 10000 or less off). The table came from a running system
++	 * with its Wi-Fi on. The chip's drivers (sunxi-wlan, sunxi-bt) are its
++	 * one owner: each holds its enable low (PL5, PL2) before it powers it.
++	 * On from here, it had power from the boot loader on with both enables
++	 * floating until the kernel's probes, and lost it again at the
++	 * kernel's regulator cleanup, seconds after power-on.
+ 	 */
+ 	if (!power_failed) {
+ 		static const u8 brick_ldo[][2] = {
+ 			{ 0x93, 0x0d }, { 0x94, 0x1c }, { 0x95, 0x1c }, { 0x96, 0x0d },
+ 			{ 0x97, 0x1c }, { 0x98, 0x0d }, { 0x99, 0x1c }, { 0x9a, 0x0d },
+ 			{ 0x9b, 0x0d }, { 0x9c, 0x1c }, { 0x9d, 0x1c }, { 0x9e, 0x1c },
+-			{ 0x9f, 0x08 }, { 0x90, 0x7e }, { 0x91, 0xdd },
++			{ 0x9f, 0x08 }, { 0x90, 0x6e }, { 0x91, 0xdd },
+ 		};
+ 		for (int i = 0; i < ARRAY_SIZE(brick_ldo); i++)
+ 			pmic_bus_write(brick_ldo[i][0], brick_ldo[i][1]);
