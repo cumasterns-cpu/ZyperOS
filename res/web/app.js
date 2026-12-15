@@ -611,7 +611,12 @@ function openSettings(hist) {
 	here.className = 'here';
 	here.textContent = t('settings');
 	nav.replaceChildren(here);
-	/* No card folder is open: the sidebar's and the chips' lime goes */
+	/* The card's folders, drawn here too: a page that opens straight at
+	 * #settings (after the PIN, a reload, or File Transfer stopped and
+	 * started again) has listed no folder yet, and its sidebar came up with
+	 * nothing to go back to (2026-12-14). No card folder is open, so the
+	 * sidebar's and the chips' lime goes. */
+	places();
 	for (const b of document.querySelectorAll('#places button, #chips button')) {
 		b.classList.remove('on');
 		b.removeAttribute('aria-current');

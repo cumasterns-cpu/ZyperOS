@@ -1058,6 +1058,19 @@ def main():
             print('Settings, and the update over the cable:')
             server = Server(card, web, 'usb', 'update=off')
             check(signed_in(page, server, 'settings'), 'Settings opened from its place in the address')
+            # Opened straight at #settings, no folder listed yet: the card's
+            # folders are in the sidebar and the chips all the same, none
+            # lit, and one goes back to its games (2026-12-14: they were not
+            # drawn, and the address had to be cleared to leave Settings)
+            check(page.until("roots.length > 0 && "
+                             "document.querySelectorAll('#places button').length === roots.length && "
+                             "document.querySelectorAll('#chips button').length === roots.length && "
+                             "!document.querySelector('#places .on, #chips .on')"),
+                  'the card\'s folders are in the sidebar beside Settings, none lit')
+            page.js("document.querySelector('#places button').click()")
+            check(page.until("document.getElementById('settings').hidden && "
+                             "document.querySelectorAll('#list li').length > 0 && location.hash === '#roms'"),
+                  'and the first one opens its folder from there')
             check(page.until("/no release key/.test(document.getElementById('updbody').textContent)"),
                   'an image with no release key says updates are off, and why')
             server.stop()
