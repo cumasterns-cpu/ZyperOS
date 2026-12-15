@@ -92,7 +92,7 @@ endif
 
 .PHONY: all clean check check-seam check-proto check-port check-power \
         check-corefacts check-cheevos check-screens check-chord check-stick check-bounds check-copies \
-        check-rumble check-rumble-e2e check-statefile check-cpuborder stub run-stub
+        check-rumble check-rumble-e2e check-statefile check-cpuborder check-fbrefresh stub run-stub
 
 all: $(BIN)
 
@@ -134,7 +134,7 @@ $(BUILD)/%.o: %.c
 # backend exists. Cheap to check, so check it.
 # Mechanical checks, each guarding a rule that decays the moment nothing fails
 # when it is broken: check-seam has held since day one for exactly that reason.
-check: check-seam check-options check-copies check-corefacts check-rates check-cheevos check-screens check-chord check-fdsdisk check-sgb check-fdssgb check-border check-cpuborder check-border-e2e check-pace check-emumeter check-corefail check-corefail-e2e check-flipwatch check-stick check-bounds check-zipmethods check-rumble check-statefile check-proto check-port check-power check-power-e2e check-flipwatch-e2e check-fastforward check-lateskip check-stateplane check-resident check-premap check-hotkeys check-idlesticks check-coreend check-thname check-heaptrim check-rtc check-savesdir check-cardframe check-now check-hudspeed check-displaylock check-rumble-e2e check-player2 check-samebuttons check-states check-statereads check-cheats check-shotfeel check-loadpic check-loading check-mic
+check: check-seam check-options check-copies check-corefacts check-rates check-cheevos check-screens check-chord check-fdsdisk check-sgb check-fdssgb check-border check-cpuborder check-fbrefresh check-border-e2e check-pace check-emumeter check-corefail check-corefail-e2e check-flipwatch check-stick check-bounds check-zipmethods check-rumble check-statefile check-proto check-port check-power check-power-e2e check-flipwatch-e2e check-fastforward check-lateskip check-stateplane check-resident check-premap check-hotkeys check-idlesticks check-coreend check-thname check-heaptrim check-rtc check-savesdir check-cardframe check-now check-hudspeed check-displaylock check-rumble-e2e check-player2 check-samebuttons check-states check-statereads check-cheats check-shotfeel check-loadpic check-loading check-mic
 
 # A game's loading picture (src/loadpic.h): the launcher's file read, one the
 # wrong size or for another request refused, and its frames - the load-in
@@ -284,6 +284,26 @@ $(CPUBORDER_TEST): test/cpuborder_test.c port/cpuborder.h include/diatom_port.h
 	@mkdir -p $(BUILD)
 	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -O2 \
 	      -Iinclude -Iport -o $@ test/cpuborder_test.c
+
+# The panel's refresh rate from fb0's timings (port/fbrefresh.h), for
+# Timing's Smooth on the Brick's port: the TrimUI Smart Pro's fb0 is turned
+# onto its panel, and its porches are the panel's, so the frame is the
+# panel's 880x1320 at 59.40 Hz, which a Game Boy locks to, not fb0's way
+# round at 63.05 Hz; the Brick's stays 60.235 Hz. Then port/brick.c itself,
+# which needs the device to build: panel_refresh_hz takes the header's rate.
+# Offline: the header, test/fakeinc's <linux/fb.h> and src/pace.c.
+FBREFRESH_TEST := $(BUILD)/fbrefresh-test
+
+check-fbrefresh: $(FBREFRESH_TEST)
+	@./$(FBREFRESH_TEST)
+	@awk '/^static double panel_refresh_hz\(/,/^}/' port/brick.c | grep -q 'fbrefresh_hz(&g_vinfo' || \
+		{ echo "  FAIL port/brick.c: panel_refresh_hz reads fb0's timings without port/fbrefresh.h (its turn)"; exit 1; }
+	@echo "fbrefresh: port/brick.c takes the panel's rate from port/fbrefresh.h"
+
+$(FBREFRESH_TEST): test/fbrefresh_test.c port/fbrefresh.h test/fakeinc/linux/fb.h src/pace.c src/pace.h
+	@mkdir -p $(BUILD)
+	$(CC) -std=gnu11 -Wall -Wextra -Wno-unused-parameter -O2 \
+	      -Itest/fakeinc -Iport -Isrc -o $@ test/fbrefresh_test.c src/pace.c -lm
 
 # The frame loop's rule for a late turn at 1x (src/pace.h): a debt kept, a
 # stall's dropped, and the rest of one dropped once the sound queue is back at
