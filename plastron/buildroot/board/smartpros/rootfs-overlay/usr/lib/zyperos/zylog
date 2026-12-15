@@ -17,7 +17,7 @@
 #                        and in the RTC's general-purpose word 6 (0x5a4c,
 #                        "ZL", N, 0 started or 1 done), which keeps it over a
 #                        restart and a power-off (U-Boot's diag-reset.txt)
-#   zylog begin          after the mounts: the files, every 3 s for 3 min:
+#   zylog begin          after the mounts: the files, every 3 s for 6 min:
 #                        the steps, the kernel's log; every 30 s and at the
 #                        end, the system's state and its hardware (hw.txt:
 #                        the drivers bound and the devices still waiting,
@@ -154,7 +154,7 @@ begin() {
 	say "begin: set $(cat $W/run) on $DEV"
 	(
 		i=0
-		while [ $i -lt 60 ]; do
+		while [ $i -lt 120 ]; do
 			dmesg > $W/dmesg 2>&1
 			put dmesg.txt $W/dmesg
 			put steps.txt $W/steps
@@ -168,7 +168,7 @@ begin() {
 			sleep 3
 			i=$(( i + 1 ))
 		done
-		say "end: 3 min"
+		say "end: 6 min"
 		state > $W/end 2>&1
 		put end.txt $W/end
 		hw > $W/hw 2>&1
