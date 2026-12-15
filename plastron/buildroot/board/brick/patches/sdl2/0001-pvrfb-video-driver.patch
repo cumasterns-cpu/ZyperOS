@@ -2,11 +2,13 @@ SDL2: a video driver for PowerVR GPUs on the Linux framebuffer
 
 Imagination's EGL with its null window system (libpvrNULL_WSEGL), as the
 TrimUI Brick's GE8300 runs it: one display, the framebuffer's size and
-format, every window full screen, the EGL surface on native window 0, input
-from the Linux input devices, and SDL_GetWindowWMInfo answered as SDL's
-other drivers without a window system answer it (no window manager, so
-SDL_SYSWM_UNKNOWN). Off unless asked for, with --enable-video-pvrfb
-(autotools) or SDL_PVRFB (CMake).
+format, every window full screen on it (SDL's fullscreen-only quirk), the
+program told so with SDL_WINDOWEVENT_RESIZED whenever it sets another size
+or leaves full screen (as SDL's kmsdrm driver tells it), the EGL surface on
+native window 0, input from the Linux input devices, and
+SDL_GetWindowWMInfo answered as SDL's other drivers without a window system
+answer it (no window manager, so SDL_SYSWM_UNKNOWN). Off unless asked for,
+with --enable-video-pvrfb (autotools) or SDL_PVRFB (CMake).
 
 diff -ruN a/CMakeLists.txt b/CMakeLists.txt
 --- a/CMakeLists.txt
@@ -169,7 +171,7 @@ diff -ruN a/src/video/SDL_video.c b/src/video/SDL_video.c
 diff -ruN a/src/video/pvrfb/SDL_pvrfbvideo.c b/src/video/pvrfb/SDL_pvrfbvideo.c
 --- a/src/video/pvrfb/SDL_pvrfbvideo.c
 +++ b/src/video/pvrfb/SDL_pvrfbvideo.c
-@@ -0,0 +1,216 @@
+@@ -0,0 +1,238 @@
 +/*
 +  PowerVR on the Linux framebuffer: SDL video for Imagination's EGL with the
 +  null window system (libpvrNULL_WSEGL), as on the TrimUI Brick's GE8300.
@@ -262,7 +264,6 @@ diff -ruN a/src/video/pvrfb/SDL_pvrfbvideo.c b/src/video/pvrfb/SDL_pvrfbvideo.c
 +
 +static int PVRFB_CreateWindow(_THIS, SDL_Window *window)
 +{
-+    SDL_DisplayData *display = SDL_GetDisplayDriverData(0);
 +    SDL_WindowData *data = (SDL_WindowData *)SDL_calloc(1, sizeof(*data));
 +
 +    if (!data) {
@@ -270,11 +271,9 @@ diff -ruN a/src/video/pvrfb/SDL_pvrfbvideo.c b/src/video/pvrfb/SDL_pvrfbvideo.c
 +    }
 +    window->driverdata = data;
 +
-+    /* The whole screen, whatever was asked for */
-+    window->x = window->y = 0;
-+    window->w = window->windowed.w = display->width;
-+    window->h = window->windowed.h = display->height;
-+    window->flags |= SDL_WINDOW_FULLSCREEN;
++    /* The whole screen, whatever was asked for: SDL_CreateWindow has already
++     * made the window full screen on the display's one mode, at its place
++     * and size (VIDEO_DEVICE_QUIRK_FULLSCREEN_ONLY, in PVRFB_Create) */
 +
 +    /* The EGL surface is made with the first GL context, not here: by then
 +     * SDL has settled the GL attributes, which a renderer may still change
@@ -283,6 +282,27 @@ diff -ruN a/src/video/pvrfb/SDL_pvrfbvideo.c b/src/video/pvrfb/SDL_pvrfbvideo.c
 +    SDL_SetMouseFocus(window);
 +    SDL_SetKeyboardFocus(window);
 +    return 0;
++}
++
++/* The window stays the whole display, whatever size a program sets: it is
++ * told so with SDL_WINDOWEVENT_RESIZED, as SDL's kmsdrm driver tells it after
++ * SetWindowSize and SetWindowFullscreen. A program that sizes its drawing by
++ * the size it asked for until SDL says otherwise (MonoGame, which Stardew
++ * Valley's PortMaster port runs on) then draws at the display's size. Without
++ * it SDL kept the asked size, and with no mode of the display that large it
++ * even made it the window's size: a 1280x720 window on the 1024x768 Brick,
++ * its picture cut at the right. */
++static void PVRFB_SetWindowSize(_THIS, SDL_Window *window)
++{
++    SDL_DisplayData *display = SDL_GetDisplayDriverData(0);
++
++    SDL_SendWindowEvent(window, SDL_WINDOWEVENT_RESIZED, display->width, display->height);
++}
++
++/* In or out of full screen, the window is the display */
++static void PVRFB_SetWindowFullscreen(_THIS, SDL_Window *window, SDL_VideoDisplay *display, SDL_bool fullscreen)
++{
++    PVRFB_SetWindowSize(_this, window);
 +}
 +
 +static void PVRFB_DestroyWindow(_THIS, SDL_Window *window)
@@ -357,12 +377,16 @@ diff -ruN a/src/video/pvrfb/SDL_pvrfbvideo.c b/src/video/pvrfb/SDL_pvrfbvideo.c
 +        SDL_OutOfMemory();
 +        return NULL;
 +    }
++    /* Every window is full screen: there is nothing to place one on */
++    device->quirk_flags = VIDEO_DEVICE_QUIRK_FULLSCREEN_ONLY;
 +    device->free = PVRFB_Destroy;
 +    device->VideoInit = PVRFB_VideoInit;
 +    device->VideoQuit = PVRFB_VideoQuit;
 +    device->GetDisplayModes = PVRFB_GetDisplayModes;
 +    device->SetDisplayMode = PVRFB_SetDisplayMode;
 +    device->CreateSDLWindow = PVRFB_CreateWindow;
++    device->SetWindowSize = PVRFB_SetWindowSize;
++    device->SetWindowFullscreen = PVRFB_SetWindowFullscreen;
 +    device->DestroyWindow = PVRFB_DestroyWindow;
 +    device->PumpEvents = PVRFB_PumpEvents;
 +    device->GetWindowWMInfo = PVRFB_GetWindowWMInfo;

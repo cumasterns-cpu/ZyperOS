@@ -1137,9 +1137,11 @@ check-portlibs:
 
 # The Brick's and the Smart Pro's SDL2 video driver, pvrfb (plastron's
 # board/brick/patches/sdl2), answers SDL_GetWindowWMInfo as SDL's drivers
-# without a window system do, and both handhelds' configs take it. The
-# driver's function is cut out of the patch and run against this computer's
-# SDL 2 headers (skipped without SDL 2). No SDL source, no image.
+# without a window system do, tells a program its window is the whole
+# display (SDL_WINDOWEVENT_RESIZED) when it sets another size or leaves full
+# screen, as SDL's kmsdrm driver does, and both handhelds' configs take it.
+# The driver's functions are cut out of the patch and run against this
+# computer's SDL 2 headers (skipped without SDL 2). No SDL source, no image.
 check-pvrfb:
 	@CC="$(CC)" python3 tools/pvrfb-check.py
 
