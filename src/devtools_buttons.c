@@ -15,6 +15,7 @@
 #include "inmodel.h"        /* in_info_of */
 #include "panel.h"
 #include "stickcal.h"
+#include "stickpad.h"       /* STICK_ON_PCT: a stick pushed, as the launcher counts one */
 #include "tourdevice.h"
 #include "uisound.h"
 
@@ -49,6 +50,11 @@ static struct {
 	td_keep    keep;
 	bool       was[IN_COUNT];
 	unsigned   down_at[IN_COUNT], up_at[IN_COUNT];
+	/* Each stick pushed (sticks_step), its last push and let-go: the
+	 * sticks read raw in the test make no button of the launcher's, so
+	 * their own edges light them and turn the model to them */
+	bool       stick_was[2];
+	unsigned   stick_down[2], stick_up[2];
 	td_view    from, to;
 	unsigned   turn_at;
 	td_pose    drawn;
@@ -86,16 +92,41 @@ static bool stick_at(int i, int *x, int *y)
 	return plat_stick_at(i, x, y);
 }
 
+/* Each stick pushed or not, under the test alone, as the launcher counts a
+ * stick's direction (src/stickpad.h): from half the way to its end, and let
+ * go under a third, so one resting near the line does not flicker. Once a
+ * frame, after the poll; its push and let-go times for the model */
+static void sticks_step(unsigned now)
+{
+	int i;
+
+	for (i = 0; i < 2; i++) {
+		bool on = false;
+		int x, y;
+
+		if (g_bt.cap.on && i < DEV_STICKS && prof()->input.stick[i].present && stick_at(i, &x, &y)) {
+			const int m = abs(x) > abs(y) ? abs(x) : abs(y);
+
+			on = m * 100 >= STICKCAL_FULL * (g_bt.stick_was[i] ? STICK_OFF_PCT : STICK_ON_PCT);
+		}
+		if (on && !g_bt.stick_was[i]) g_bt.stick_down[i] = now;
+		if (!on && g_bt.stick_was[i]) g_bt.stick_up[i] = now;
+		g_bt.stick_was[i] = on;
+	}
+}
+
 /* A stick: its well a ring in **edge**, the push a dot in **accent-ink**
- * where the kernel says it is, its click lit as the ring in **accent-ink** */
+ * where the kernel says it is, the ring lit in **accent-ink** while it is
+ * pushed (sticks_step), thicker for its click */
 static void stick_draw(app *a, int i, int cx, int cy, int rad)
 {
 	const ds_theme *t = theme();
 	const bool click = lit(a, i ? IN_R3 : IN_L3) > 0.0f;
+	const bool pushed = g_bt.cap.on && g_bt.stick_was[i];
 	int x, y;
 
 	ds_ring_fill(a->r, (float)cx, (float)cy, (float)rad, click ? 6.0f : 3.0f, 1.0f,
-	             dt_col(click ? t->accent_ink : t->edge));
+	             dt_col(click || pushed ? t->accent_ink : t->edge));
 	/* where it is, under the test alone */
 	if (g_bt.cap.on && stick_at(i, &x, &y)) {
 		const float k = (float)rad / STICKCAL_FULL;
@@ -114,15 +145,23 @@ static SDL_Rect pad_box(const SDL_Rect *r) { return (SDL_Rect){ r->x, r->y, BT_P
 /* How far `b` is pressed now, 0 to 1: down in **press** from when it went
  * down, up in **press** from when it was let go, in quarters (each a
  * picture the kept texture holds, not one a frame) */
-static float press_of(in_button b, unsigned now)
+static float edge_k(bool was, unsigned down_at, unsigned up_at, unsigned now)
 {
 	float k = 0.0f;
 
-	if (g_bt.was[b]) k = (float)(now - g_bt.down_at[b]) / (float)DS_MS_PRESS;
-	else if (g_bt.up_at[b]) k = 1.0f - (float)(now - g_bt.up_at[b]) / (float)DS_MS_PRESS;
+	if (was) k = (float)(now - down_at) / (float)DS_MS_PRESS;
+	else if (up_at) k = 1.0f - (float)(now - up_at) / (float)DS_MS_PRESS;
 	k = k < 0.0f ? 0.0f : k > 1.0f ? 1.0f : ds_out(k);
 	return roundf(k * 4.0f) / 4.0f;
 }
+
+static float press_of(in_button b, unsigned now)
+{
+	return edge_k(g_bt.was[b], g_bt.down_at[b], g_bt.up_at[b], now);
+}
+
+/* A stick's key on the model: the left stick's cap is L3's, the right's R3's */
+static td_key stick_key(int i) { return i ? TD_R3 : TD_L3; }
 
 /* The keys the model turns to show (1u << td_key): those held now; with
  * none held, the one let go last, for hold-spin after it. Only those: a key
@@ -131,27 +170,66 @@ static float press_of(in_button b, unsigned now)
  * keys, not to the front between them) */
 static unsigned keys_shown(unsigned now)
 {
-	unsigned bits = 0, last = 0;
-	int b, newest = -1;
+	unsigned bits = 0, last = 0, newest_at = 0;
+	bool any = false;
+	int b;
 
-	for (b = 0; b < IN_COUNT; b++) {
-		const td_key k = in_info_of((in_button)b)->key;
+	/* the buttons, then the sticks pushed (sticks_step), as keys alike */
+	for (b = 0; b < IN_COUNT + 2; b++) {
+		const bool stick = b >= IN_COUNT;
+		const td_key k = stick ? stick_key(b - IN_COUNT) : in_info_of((in_button)b)->key;
+		const bool held = stick ? g_bt.stick_was[b - IN_COUNT] : g_bt.was[b];
+		const unsigned up = stick ? g_bt.stick_up[b - IN_COUNT] : g_bt.up_at[b];
 
 		if (k >= TD_KEYS) continue;
-		if (g_bt.was[b]) bits |= 1u << k;
-		else if (g_bt.up_at[b] && now - g_bt.up_at[b] < DS_MS_HOLD_SPIN &&
-		         (newest < 0 || (int)(g_bt.up_at[b] - g_bt.up_at[newest]) > 0)) {
-			newest = b;
+		if (held) bits |= 1u << k;
+		else if (up && now - up < DS_MS_HOLD_SPIN && (!any || (int)(up - newest_at) > 0)) {
+			any = true;
+			newest_at = up;
 			last = 1u << k;
 		}
 	}
 	return bits ? bits : last;
 }
 
-/* The views the model turns to (td_view_for gives one of these) */
-static void views_of(const td_model *m, td_view v[6])
+/* A side's key held with a shoulder on the top (the Pixel 2's VOL, POWER or
+ * MENU with L1): turned three quarters toward that side and tilted back as
+ * the top's view is, so the side key and the shoulder both face the eye and
+ * both light. The tutorial's view for them faces front, the side key a tab
+ * out of its edge, which here read as the shoulder alone pressed. */
+#define BT_LEAN 0.75f
+
+static bool leans(const td_model *m) { return m->top.pitch != 0.0f; }
+
+static td_view lean_to(const td_model *m, const td_view *side)
+{
+	return (td_view){ side->deg * BT_LEAN, side->s < m->top.s ? side->s : m->top.s, m->top.pitch };
+}
+
+/* The view for the keys shown: leaning for one side's keys with the top's
+ * (no back ledge's), else the tutorial's (td_view_for) */
+static td_view view_shown(const td_model *m, unsigned keys)
+{
+	unsigned faces = 0;
+	bool right, left;
+	int i;
+
+	for (i = 0; i < m->n_parts; i++)
+		if (keys >> m->parts[i].key & 1u) faces |= 1u << m->parts[i].face;
+	right = faces >> TD_FACE_RIGHT & 1u;
+	left = faces >> TD_FACE_LEFT & 1u;
+	if (leans(m) && (faces >> TD_FACE_TOP & 1u) && !(faces >> TD_FACE_LEDGE & 1u) && right != left)
+		return lean_to(m, right ? &m->right : &m->left);
+	return td_view_for(m, keys);
+}
+
+/* The views the model turns to (view_shown gives one of these) */
+#define BT_VIEWS 8
+static void views_of(const td_model *m, td_view v[BT_VIEWS])
 {
 	v[0] = m->front; v[1] = m->right; v[2] = m->left; v[3] = m->both; v[4] = m->top; v[5] = m->back;
+	v[6] = leans(m) ? lean_to(m, &m->right) : m->front;
+	v[7] = leans(m) ? lean_to(m, &m->left) : m->front;
 }
 
 /* What every view reaches at `s` units a millimetre (the front's size; the
@@ -159,13 +237,13 @@ static void views_of(const td_model *m, td_view v[6])
  * halo with it, about a middle at (0, 0): the box round all of them */
 static void reach_at(const td_model *m, float s, float *x0, float *y0, float *x1, float *y1)
 {
-	td_view v[6];
+	td_view v[BT_VIEWS];
 	int i, k;
 
 	views_of(m, v);
 	*x0 = *y0 = 1e9f;
 	*x1 = *y1 = -1e9f;
-	for (i = 0; i < 6; i++) {
+	for (i = 0; i < BT_VIEWS; i++) {
 		td_pose p;
 		SDL_FRect b;
 
@@ -213,7 +291,8 @@ static void model_fit(const td_model *m, const SDL_Rect *box)
 
 /* The pose now: the keys pressed and lit, the d-pad's arms, the sticks
  * where they are (in eighths), and the turn toward the keys' side (the
- * tutorial's view for them, td_view_for) on its way in **turn** */
+ * tutorial's view for them, or leaning for a side's key with a shoulder,
+ * view_shown) on its way in **turn** */
 static void model_pose(app *a, const td_model *m, const SDL_Rect *box, unsigned now, td_pose *p)
 {
 	static const in_button ARM[4] = { IN_UP, IN_DOWN, IN_LEFT, IN_RIGHT };
@@ -229,7 +308,7 @@ static void model_pose(app *a, const td_model *m, const SDL_Rect *box, unsigned 
 		if (!held && g_bt.was[b]) g_bt.up_at[b] = now;
 		g_bt.was[b] = held;
 	}
-	want = td_view_for(m, keys_shown(now));
+	want = view_shown(m, keys_shown(now));
 	if (want.deg != g_bt.to.deg || want.pitch != g_bt.to.pitch || want.s != g_bt.to.s) {
 		k = g_bt.turn_at ? (float)(now - g_bt.turn_at) / (float)DS_MS_TURN : 1.0f;
 		g_bt.from = td_view_mix(g_bt.from, g_bt.to, ds_turn(k < 0.0f ? 0.0f : k > 1.0f ? 1.0f : k));
@@ -257,6 +336,13 @@ static void model_pose(app *a, const td_model *m, const SDL_Rect *box, unsigned 
 	for (i = 0; i < 4; i++) {
 		p->arm[i] = press_of(ARM[i], now);
 		if (p->arm[i] > p->on[TD_DPAD]) p->on[TD_DPAD] = p->arm[i];
+	}
+	/* a stick pushed lights its cap, as a key held; it tilts below, and
+	 * only its click presses it in */
+	for (i = 0; i < 2; i++) {
+		const float q = edge_k(g_bt.stick_was[i], g_bt.stick_down[i], g_bt.stick_up[i], now);
+
+		if (q > p->on[stick_key(i)]) p->on[stick_key(i)] = q;
 	}
 	for (i = 0; g_bt.cap.on && i < DEV_STICKS && i < 2; i++) {
 		int x, y;
@@ -388,14 +474,15 @@ static int facts(dt_row *rows, char (*v)[64])
 static int event_glyph(app *a, in_button b, int x, int mid)
 {
 	const char *name = in_info_of(b)->name;
-	float arm[UI_DPAD_ARMS] = { 0 };
 	int w;
 
 	switch (b) {
 	case IN_UP: case IN_DOWN: case IN_LEFT: case IN_RIGHT:
-		arm[b == IN_UP ? UI_DPAD_UP : b == IN_DOWN ? UI_DPAD_DOWN : b == IN_LEFT ? UI_DPAD_LEFT : UI_DPAD_RIGHT] = 1.0f;
+		/* plain, as the other keys' glyphs are: the direction's arrow
+		 * alone, no arm lit (the model shows what is held) */
 		w = BT_LOG + 4;
-		ui_dpad(a->r, x + w / 2, mid, w, arm, 1.0f, 1.0f);
+		ui_dpad_dir(a->r, x + w / 2, mid, w,
+		            b == IN_UP ? UI_DPAD_UP : b == IN_DOWN ? UI_DPAD_DOWN : b == IN_LEFT ? UI_DPAD_LEFT : UI_DPAD_RIGHT);
 		return w;
 	case IN_POWER:
 		ui_power(a->r, x + BT_LOG / 2, mid, BT_LOG, 0.0f, 1.0f, 1.0f);
@@ -625,6 +712,9 @@ static bool run(app *a, int lv)
 	memset(&a->in, 0, sizeof a->in);
 	g_bt.last_seen = false;
 	memset(g_bt.axis_ref, 0, sizeof g_bt.axis_ref);
+	memset(g_bt.stick_was, 0, sizeof g_bt.stick_was);
+	memset(g_bt.stick_down, 0, sizeof g_bt.stick_down);
+	memset(g_bt.stick_up, 0, sizeof g_bt.stick_up);
 	devtools_cap_start(&g_bt.cap, plat_now_ms());
 	g_bt.frames = g_bt.made = 0;
 	g_bt.ms = g_bt.ms_max = g_bt.made_ms = g_bt.made_max = 0.0;
@@ -635,8 +725,15 @@ static bool run(app *a, int lv)
 	while (!want_quit && a->running) {
 		dt_cap_end end;
 
-		dt_set_now(plat_now_ms());
+		/* The clock read after the poll: its events are stamped as they
+		 * come (watch), and the idle counts from the last of them. Read
+		 * before it, an event the poll took a millisecond later was
+		 * "after now", and `now - last` came round to four billion: the
+		 * test ended as idle while keys were being pressed, at once on a
+		 * stick that moved (the R36S, 1.1.2-rc.2) */
 		plat_input_poll(&a->in);
+		dt_set_now(plat_now_ms());
+		sticks_step(dt_now());
 		if (a->in.quit_requested) { a->running = false; break; }
 		/* POWER held its time (a press only shows, plat_in_capture) */
 		if (a->in.pressed[IN_POWER]) {

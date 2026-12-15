@@ -3870,8 +3870,24 @@ static void dpad_key(SDL_Renderer *r, float cx, float cy, float size, int arms, 
 	disc_f(r, cx, cy, 7 * k, edge);
 }
 
+static void dpad_draw(SDL_Renderer *r, int cx, int cy, int size, const float arm[UI_DPAD_ARMS],
+                      float scale, float op, int only);
+
 void ui_dpad(SDL_Renderer *r, int cx, int cy, int size, const float arm[UI_DPAD_ARMS],
              float scale, float op)
+{
+	dpad_draw(r, cx, cy, size, arm, scale, op, -1);
+}
+
+void ui_dpad_dir(SDL_Renderer *r, int cx, int cy, int size, int dir)
+{
+	dpad_draw(r, cx, cy, size, NULL, 1.0f, 1.0f, dir);
+}
+
+/* The cross; `only`, when 0 or more, the one arm whose arrow is drawn, none
+ * pressed (ui_dpad_dir) */
+static void dpad_draw(SDL_Renderer *r, int cx, int cy, int size, const float arm[UI_DPAD_ARMS],
+                      float scale, float op, int only)
 {
 	/* Each arm's rect and its arrow's three points, in the cross's 120. */
 	static const float A[UI_DPAD_ARMS][4] = {
@@ -3905,6 +3921,7 @@ void ui_dpad(SDL_Renderer *r, int cx, int cy, int size, const float arm[UI_DPAD_
 		if (q > 0.004f)
 			dpad_rect(r, cx, cy, k, A[i][0], A[i][1], A[i][2], A[i][3], 7,
 			          col_toward(t->raised, t->accent, q));
+		if (only >= 0 && i != only) continue;
 		for (j = 0; j < 3; j++)
 			p[j] = (SDL_FPoint){ cx + (P[i][j * 2] - DPAD_U / 2) * k,
 			                     cy + (P[i][j * 2 + 1] - DPAD_U / 2) * k };

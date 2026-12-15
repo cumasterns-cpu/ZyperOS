@@ -330,8 +330,9 @@ dt_cap_end devtools_cap_step(dt_capture *c, unsigned now)
 	if (!c->on) return DT_CAP_ON;
 	if (c->b_down && now - c->b_since >= DS_MS_HOLD_TEST_END) end = DT_CAP_END_HOLD;
 	/* A key held is input too, B's hold or another's (a repeat being
-	 * timed): not idle. The ten seconds count from the last let-go */
-	else if (!c->b_down && !c->nheld && now - c->last >= DS_MS_HOLD_TEST_IDLE) end = DT_CAP_END_IDLE;
+	 * timed): not idle. The ten seconds count from the last let-go; one
+	 * stamped after `now` is input of now, never four billion ms ago */
+	else if (!c->b_down && !c->nheld && (int)(now - c->last) >= (int)DS_MS_HOLD_TEST_IDLE) end = DT_CAP_END_IDLE;
 	if (end != DT_CAP_ON) {
 		c->on = false;
 		c->ended = end;

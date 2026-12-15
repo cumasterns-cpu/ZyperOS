@@ -8,6 +8,7 @@
  * another's. */
 #include "devtools_page.h"
 
+#include "keyhints_draw.h"  /* keyhints_height: the foot's rows */
 #include "panel.h"
 #include "tourdevice.h"
 #include "uisound.h"
@@ -30,6 +31,14 @@ static struct {
 	float    deg, pitch, zoom;
 	unsigned lit_at;           /* A's start of the lights' turn; 0 none */
 	td_keep  keep;
+	/* The view the model is turning to, from where it was, since when:
+	 * each key lit turns it to the side that key is on (td_view_for, as
+	 * the tutorial turns to a lesson's key), and the lights' end back to
+	 * the player's own turn and tilt, in **turn**; `lit` the key it is
+	 * turned for, -1 the player's own */
+	td_view  from, to;
+	unsigned turn_at;
+	int      lit;
 } g_md;
 
 /* The keys the model has, in td_key's order */
@@ -57,12 +66,38 @@ static int lit_now(unsigned now, int *key)
 	return (int)k;
 }
 
+/* Size's keys: L2 and R2 where the handheld has them, SELECT and START
+ * where it has not (both work), so the foot stays one row: the R36S's
+ * SELECT and START are printed with their words, and five hints with them
+ * went to two rows over the line above them */
+static const char *size_keys(void)
+{
+	const device_profile *p = plat_profile();
+
+	return dev_button_of(p, IN_L2) && dev_button_of(p, IN_R2) ? "L2/R2" : "SELECT/START";
+}
+
+/* The view now, on its way from `from` to `to` (DS_MS_TURN) */
+static td_view view_at(unsigned now)
+{
+	float k = (float)(now - g_md.turn_at) / (float)DS_MS_TURN;
+
+	/* A shot is the page at rest: the turn arrived */
+	if (dt_shooting()) return g_md.to;
+
+	return td_view_mix(g_md.from, g_md.to, ds_turn(k < 0.0f ? 0.0f : k > 1.0f ? 1.0f : k));
+}
+
 static void body(app *a, const SDL_Rect *r)
 {
 	const ds_theme *t = theme();
 	const td_model *m = plat_profile()->model;
 	const unsigned now = plat_now_ms();
-	const int bottom = dt_content_bottom(r) - DT_ROW_H;
+	const key_hint foot[] = { { "A", "Light Each" }, { KEYHINT_LEFT_RIGHT, "Turn" }, { size_keys(), "Size" },
+	                          { "Y", "Snapshot" }, { "B", "Back" } };
+	const int nfoot = (int)(sizeof foot / sizeof foot[0]);
+	/* Over the foot however many rows it takes, never on it */
+	const int bottom = r->y + r->h - keyhints_height(foot, nfoot, r->w) - 2 * DS_GRID - DT_ROW_H;
 	int key;
 	const int at = lit_now(now, &key);
 	td_key ks[TD_KEYS];
@@ -77,13 +112,28 @@ static void body(app *a, const SDL_Rect *r)
 		const float fit = (float)box.h * 0.8f / m->body_h < (float)box.w * 0.5f / m->body_w
 		                  ? (float)box.h * 0.8f / m->body_h : (float)box.w * 0.5f / m->body_w;
 
+		td_view want = { g_md.deg, m->front.s, g_md.pitch }, v;
+
+		/* A key lit: the side it is on, turning there as it comes; the
+		 * player's own view at once as Left, Right, Up and Down move it */
+		if (key >= 0) want = td_view_for(m, 1u << key);
+		if (key != g_md.lit) {
+			g_md.from = view_at(now);
+			g_md.to = want;
+			g_md.turn_at = now;
+			g_md.lit = key;
+		} else if (key < 0) {
+			g_md.from = g_md.to = want;
+		}
+		v = view_at(now);
+		if (now - g_md.turn_at < DS_MS_TURN) redraw_at(now + 16);
 		memset(&p, 0, sizeof p);
 		p.model = m;
 		p.cx = (float)(box.x + box.w / 2);
 		p.cy = (float)(box.y + box.h / 2);
 		p.scale = fit * g_md.zoom;
-		p.deg = g_md.deg;
-		p.pitch = g_md.pitch;
+		p.deg = v.deg;
+		p.pitch = v.pitch;
 		p.op = 1.0f;
 		if (key >= 0) p.on[key] = 1.0f;
 		g_md.keep.box = box;
@@ -96,8 +146,7 @@ static void body(app *a, const SDL_Rect *r)
 	else snprintf(line, sizeof line, "Turned %d\xc2\xb0 \xc2\xb7 tilted %d\xc2\xb0 \xc2\xb7 %d%%", (int)g_md.deg,
 	              (int)g_md.pitch, (int)(g_md.zoom * 100.0f + 0.5f));
 	dt_line_draw(a, r->x + r->w / 2, bottom, line, t->text_soft, 0);
-	dt_foot(a, r, (key_hint[]){ { "A", "Light Each" }, { KEYHINT_LEFT_RIGHT, "Turn" }, { "SELECT/START", "Size" },
-	                            { "Y", "Snapshot" }, { "B", "Back" } }, 5);
+	dt_foot(a, r, foot, nfoot);
 }
 
 static void enter(void)
@@ -106,6 +155,10 @@ static void enter(void)
 	g_md.pitch = 0.0f;
 	g_md.zoom = 1.0f;
 	g_md.lit_at = 0;
+	g_md.lit = -1;
+	g_md.turn_at = 0;
+	memset(&g_md.from, 0, sizeof g_md.from);
+	memset(&g_md.to, 0, sizeof g_md.to);
 }
 
 static void leave(void) { td_keep_free(&g_md.keep); }

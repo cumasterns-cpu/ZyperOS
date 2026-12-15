@@ -33,9 +33,10 @@ static struct {
 	bool     computer;         /* a computer on the cable now (plat_usb_peer) */
 	bool     linked;           /* ...and the link up to it: usb0's carrier, the gadget configured */
 	char     ssid[64], ip[64], signal[48];
+	char     gw[64], dns[96];      /* the default route's gateway, the name servers */
 	wifi_state ws;
 	bool     way_out;
-	unsigned read_at, wifi_at;
+	unsigned read_at, wifi_at, route_at;
 	dt_row   rows[NW_ROWS];
 	char     v[NW_ROWS][96];
 	int      nrows, sel, top;
@@ -207,6 +208,44 @@ void dt_usb_port(char *out, size_t n, const char *peer)
 	else snprintf(out, n, "No USB Port Found");
 }
 
+/* The default route's gateway and its interface, "" for none: the line of
+ * /proc/net/route with destination 0 and the gateway flag (RTF_GATEWAY), its
+ * gateway in hex, the bytes in the network's order */
+static void gateway_of(char *out, size_t n)
+{
+	char all[2048], *line, *save = NULL;
+
+	out[0] = '\0';
+	if (dt_read_all("/proc/net/route", all, sizeof all) < 0) return;
+	for (line = strtok_r(all, "\n", &save); line; line = strtok_r(NULL, "\n", &save)) {
+		char ifc[32];
+		unsigned dst, gw, flags;
+
+		if (sscanf(line, "%31s %x %x %x", ifc, &dst, &gw, &flags) == 4 && dst == 0 && (flags & 2u)) {
+			snprintf(out, n, "%u.%u.%u.%u \xc2\xb7 %s", gw & 255u, gw >> 8 & 255u, gw >> 16 & 255u,
+			         gw >> 24 & 255u, ifc);
+			return;
+		}
+	}
+}
+
+/* The name servers /etc/resolv.conf names, in its order, ", " between them;
+ * "" for none */
+static void dns_of(char *out, size_t n)
+{
+	char all[2048], *line, *save = NULL;
+	size_t at = 0;
+
+	out[0] = '\0';
+	if (dt_read_all("/etc/resolv.conf", all, sizeof all) < 0) return;
+	for (line = strtok_r(all, "\n", &save); line; line = strtok_r(NULL, "\n", &save)) {
+		char ns[64];
+
+		if (sscanf(line, " nameserver %63s", ns) != 1 || at + strlen(ns) + 3 >= n) continue;
+		at += (size_t)snprintf(out + at, n - at, "%s%s", at ? ", " : "", ns);
+	}
+}
+
 static void read_all(unsigned now)
 {
 	int n = 0;
@@ -245,6 +284,11 @@ static void read_all(unsigned now)
 		if (g_nw.ws == WIFI_CONNECTED && wifi_signal_poll(poll, sizeof poll)) signal_words(poll, g_nw.signal, sizeof g_nw.signal);
 		g_nw.wifi_at = now ? now : 1;
 	}
+	if (!g_nw.route_at || now - g_nw.route_at >= NW_WIFI_MS) {
+		gateway_of(g_nw.gw, sizeof g_nw.gw);
+		dns_of(g_nw.dns, sizeof g_nw.dns);
+		g_nw.route_at = now ? now : 1;
+	}
 	g_nw.way_out = net_internet(NULL);
 #define ROW(label, ...) do { snprintf(g_nw.v[n], sizeof g_nw.v[n], __VA_ARGS__); \
 		g_nw.rows[n] = (dt_row){ (label), g_nw.v[n], false }; n++; } while (0)
@@ -257,6 +301,8 @@ static void read_all(unsigned now)
 	ROW("zyperos.local", "%s", mdns_ready() ? (mdns_name()[0] ? mdns_name() : "Answers") : "Not Answering");
 	ROW("SSH", "%s", sshlink_on() ? "Listening" : "Off");
 	if (sshlink_on()) ROW("SSH Sessions", "%d", sshlink_sessions());
+	ROW("Gateway", "%s", g_nw.gw[0] ? g_nw.gw : "None");
+	ROW("DNS", "%s", g_nw.dns[0] ? g_nw.dns : "None");
 	ROW("A Way Out", "%s", g_nw.way_out ? "Yes" : "No Route");
 	if (checking()) ROW("Internet", "Checking\xe2\x80\xa6");
 	else if (g_nw.ran && SDL_AtomicGet(&g_nw.ms) < 0) ROW("Internet", "No Answer");
@@ -331,6 +377,7 @@ static void enter(void)
 {
 	g_nw.sel = g_nw.top = 0;
 	g_nw.wifi_at = 0;
+	g_nw.route_at = 0;
 	read_all(plat_now_ms());
 	g_nw.read_at = plat_now_ms();
 }

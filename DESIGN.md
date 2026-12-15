@@ -11891,7 +11891,10 @@ start capturing when we click start test"*). During the test a key held
 presses down on the model in **press** and lights in the accent, as the
 tutorial's lit key does (the engine's `held`, on every handheld alike), the
 d-pad by its arms; a stick's cap leans the way the stick is pushed, in its
-well; and the model turns to show a key pressed that the front does not, as
+well, and lights as a key held once the stick is half way out (let go under
+a third, src/stickpad.h, as the launcher counts a stick's direction), its
+ring on the page lit with it *(2026-12-13, on an R36S: the sticks lit
+nothing)*; and the model turns to show a key pressed that the front does not, as
 the tutorial turns to a lesson's key (`td_view_for`): tilted back to the
 Pixel 2's shoulders, round to the Brick's back ledge, to the side of a side
 key, in **turn**, from wherever it is, to the keys held now or, with none,
@@ -12088,7 +12091,12 @@ Pixel 2's alone, by design; the host build links them all.
 **3D Model** (Design): the Controls tab's handheld (`src/tourdevice.h`),
 Left/Right turning it up to 60° each way, Up/Down tilting it back up to
 30°, SELECT/START (or L2/R2) sizing it from half to one and a half; A lights
-each key it has in turn, a second each, its name under it.
+each key it has in turn, a second each, its name under it, the model turning
+to the side each is on as the tutorial turns to a lesson's key
+(`td_view_for`), in **turn**, and back to its own turn and tilt after *(2026-12-13,
+on an R36S: lit on the back or the top, a key could not be seen)*. Its foot
+names Size by L2/R2 where the handheld has them, so it stays one row, and the
+line over it and the model stand over the foot however many rows it takes.
 
 **Text** (Design): every string in `res/strings` in the language chosen
 (Left/Right through every language), each cut to the row on purpose with

@@ -1893,7 +1893,9 @@ folder. Nothing on a page changes the handheld unless **A** asks first.
 - **Buttons and Input** shows the handheld's 3D model. **A** starts a test,
   and only then are the keys read: every key you hold presses down on the
   model and lights, the sticks lean the way you push them, and the model
-  turns to show a shoulder or a side key you press; each shows what the
+  turns to show a shoulder or a side key you press (a side key held with a
+  shoulder turns it three quarters toward that side, tilted back, so both
+  show); each shows what the
   kernel sent (its evdev code, 1 down, 0 up, 2 a
   repeat, and the time held); nothing opens, nothing changes and no chord
   fires. Hold **B** for five seconds to stop, a ring filling round it (a
@@ -1924,7 +1926,8 @@ folder. Nothing on a page changes the handheld unless **A** asks first.
   measures the card's read speed (it only reads).
 - **Network** shows the cable and Wi-Fi, what the USB port is doing (a host
   and what is plugged in, such as a Wi-Fi adapter, or a gadget and what is
-  at its far end), zyperos.local and SSH; A checks the internet.
+  at its far end), zyperos.local and SSH, the default route's gateway and
+  the DNS servers; A checks the internet.
 - **Logs** shows zyperos.log as it grows, the kernel's log, the crash
   reports and the last restart; a long line goes on under itself, so
   nothing is cut. Up holds a log still, and **START** saves the log pack

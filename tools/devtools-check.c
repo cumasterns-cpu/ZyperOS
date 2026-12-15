@@ -189,6 +189,18 @@ static void check_idle(void)
 	devtools_cap_key(&c, 0x220, IN_UP, 0, t + 20000);
 	CHECK(devtools_cap_step(&c, t + 29999) == DT_CAP_ON, "ended before ten seconds after the let-go");
 	CHECK(devtools_cap_step(&c, t + 30000) == DT_CAP_END_IDLE, "ten seconds after the let-go it ends");
+	/* An event stamped a moment after the step's clock (the poll that
+	 * read it ran past a millisecond) is input of now, not ten seconds
+	 * ago: `now - last` came round to four billion and ended the test as
+	 * idle, at once on a stick that moved (the R36S, 1.1.2-rc.2) */
+	devtools_cap_start(&c, t);
+	devtools_cap_key(&c, 0x220, IN_UP, 1, t + 3000);
+	devtools_cap_key(&c, 0x220, IN_UP, 0, t + 3002);
+	CHECK(devtools_cap_step(&c, t + 3001) == DT_CAP_ON, "a let-go stamped after the step's clock ended it as idle");
+	devtools_cap_push(&c, t + 4005);
+	CHECK(devtools_cap_step(&c, t + 4000) == DT_CAP_ON, "a stick's push stamped after the step's clock ended it");
+	CHECK(devtools_cap_step(&c, t + 14004) == DT_CAP_ON && devtools_cap_step(&c, t + 14005) == DT_CAP_END_IDLE,
+	      "ten seconds after that push it ends, not before");
 }
 
 /* ---- the engine under the test (ie_capture) ---------------------------------------- */

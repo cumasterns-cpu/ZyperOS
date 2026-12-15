@@ -123,6 +123,11 @@ def sysroot(d):
         put(r, "/proc/%d/status" % pid, "Name:\t%s\nState:\tS (sleeping)\n%s" %
             (name, "VmRSS:\t%8d kB\n" % rss if rss else ""))
     put(r, "/proc/mounts", "/dev/mmcblk0p3 %s exfat rw 0 0\n" % d)
+    # the Network page's Gateway and DNS rows: a default route over wlan0
+    put(r, "/proc/net/route", "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\n"
+        "wlan0\t00000000\t0101A8C0\t0003\t0\t0\t0\t00000000\t0\t0\t0\n"
+        "wlan0\t0001A8C0\t00000000\t0001\t0\t0\t0\t00FFFFFF\t0\t0\t0\n")
+    put(r, "/etc/resolv.conf", "# from the network\nnameserver 192.168.1.1\nnameserver 1.1.1.1\n")
     put(r, "/kmsg.txt", "".join("[%8.6f] %s\n" % (i * 0.37, l) for i, l in enumerate((
         "Booting Linux on physical CPU 0x0", "Machine model: handheld", "rockchip-drm display-subsystem: bound",
         "panel: mode 640x480@60", "mmc0: new high speed SDXC card at address aaaa", "rk817-battery: capacity 82",
