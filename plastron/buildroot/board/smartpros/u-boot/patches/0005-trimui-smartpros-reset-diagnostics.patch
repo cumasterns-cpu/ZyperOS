@@ -52,10 +52,12 @@ Subject: [PATCH] A diagnostic boot loader for the TrimUI Smart Pro S, which has
  
  #if !defined(CONFIG_ARM64) && !defined(CONFIG_MACH_SUNIV)
  	asm volatile("mrc p15, 0, %0, c0, c1, 1" : "=r"(id_pfr1));
-@@ -866,15 +880,324 @@
- 	return 0;
- }
+@@ -864,6 +878,273 @@
+ 	setup_environment(gd->fdt_blob);
  
+ 	return 0;
++}
++
 +#ifndef CONFIG_XPL_BUILD
 +/*
 + * A diagnostic build for the TrimUI Smart Pro S, which has no serial
@@ -200,7 +202,7 @@ Subject: [PATCH] A diagnostic boot loader for the TrimUI Smart Pro S, which has
 +	for (n = 0; n < len; n++)
 +		needle[n] = enc[n] - 1;
 +
-+	s += snprintf(s, e - s, "card=smartpros.try.4\n");
++	s += snprintf(s, e - s, "card=smartpros.try.5\n");
 +	s += snprintf(s, e - s, "stage=0x%02x %s\n", stage, zy_stage_name(stage));
 +	if (t & 0x8000)
 +		s += snprintf(s, e - s, "panic=1 panic_time_s=%u.%u\n", (t & 0x7fff) / 10, (t & 0x7fff) % 10);
@@ -314,14 +316,17 @@ Subject: [PATCH] A diagnostic boot loader for the TrimUI Smart Pro S, which has
 +
 +	zy_fatwrite("diag-reset.txt", ZY_TEXT, s - (char *)ZY_TEXT);
 +
-+	/* Cleared: the next run's marks are its own. The BSP's boot reason too */
-+	for (n = 0; n < 6; n++)
++	/*
++	 * Cleared: the next run's marks are its own. Word 6 (rootswitch's and
++	 * the start's steps; the BSP's reboot flag, which nothing here reads)
++	 * and the BSP's boot reason too
++	 */
++	for (n = 0; n < 8; n++)
 +		writel(0, ZY_GP(n));
-+	writel(0, ZY_GP(7));
-+}
-+
+ }
+ 
  int board_late_init(void)
- {
+@@ -871,10 +1152,55 @@
  #ifdef CONFIG_USB_ETHER
  	usb_ether_init();
  #endif
@@ -377,7 +382,7 @@ Subject: [PATCH] A diagnostic boot loader for the TrimUI Smart Pro S, which has
  static void bluetooth_dt_fixup(void *blob)
  {
  	/* Some devices ship with a Bluetooth controller default address.
-@@ -942,6 +1265,10 @@
+@@ -942,6 +1268,10 @@
  
  	bluetooth_dt_fixup(blob);
  	board_dt_fixup(blob);

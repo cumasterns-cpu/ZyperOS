@@ -1269,8 +1269,14 @@
 	/delete-property/ quirk-prefer-large-60;
 };
 
+/*
+ * The DE's channels between its two blenders: mode 0, this BSP's own (three
+ * video and three UI channels on the first, one UI on the second). TrimUI's
+ * tree says 2, which its kernel knows; this BSP's DE 3.50 knows 0, 1 and 3,
+ * and with 2 it makes no blender and the DE never probes
+ */
 &de {
-	chn_cfg_mode = <2>;
+	chn_cfg_mode = <0>;
 };
 
 &vo0 {
