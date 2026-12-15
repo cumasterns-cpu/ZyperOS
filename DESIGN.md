@@ -2992,17 +2992,28 @@ it has priority for direct volume or brightness feedback.
   hours and to the hour after, a number changing when it means something. It
   starts after two falls (the first only marks where a percent began): a few
   minutes after a start, longer at a light load, so the first number is the
+  handheld's last known average use, on every handheld *(2026-12-14, my
+  ask: the Brick showed no time until two percent had gone)*: the average
+  since the charge as it stood, trusted whole, when the last discharge
+  ended at the cable or a power-off, kept in the device's database
+  (`battery_use`, the time one percent lasted) across charges, and read at
+  each start. From the first reading it gives the time at that percent,
+  counting down and slowing for a late fall as the average does. Then the
   gauge's own *(2026-11-08, from a first try on the Pixel 2: the time left
   showed only after a while)*: `charge_now` over `current_avg`, less the
   charge under BATT_EMPTY_PCT, read through `plat_charge_read` every 2 s
   from the first read, the current averaged by time since the cable came out
-  (`batt_cur`: the RK817's `current_avg` is one sample every 8 s). The
-  average since the charge is blended in by a weight that rises in a line
+  (`batt_cur`: the RK817's `current_avg` is one sample every 8 s), blended
+  in over the last known use by a weight that rises in a line over 10
+  minutes of reads, so one idle sample at a start does not stand for the
+  player's use (with no use known yet it stands alone, as before). The
+  average since the charge is blended in over both by a weight that rises in a line
   over 20 minutes from its first rate (and goes on from where it was after a
   power-off), so the shown time does not jump and the better long-run number
   takes over; a gauge with no current file (the Brick, a simulator) gives
-  the average alone. The cable, a gauge that rises with no cable and more
-  than a day clear it. On the
+  the last known use and then the average. The cable, a gauge that rises
+  with no cable and more than a day clear the average, never the use
+  known. On the
   cable the gauge's straight line (the charge to the Charge Limit, or to
   full, over the current going in; 50 mA or more) is blended over 30 s into
   the charging screen's time to full (`src/charging.h`, CC then CV, after its

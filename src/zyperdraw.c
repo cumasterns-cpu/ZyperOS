@@ -461,6 +461,11 @@ void zyper_textures_free(void)
  * redraw_now also holds the status corner's radio forks back for that frame. */
 static battery_poll g_battery;
 static batt_eta     g_eta;
+/* The last known average use, ms a percent (battery_eta.h), 0 for none,
+ * and what the card holds of it */
+static uint32_t     g_use, g_use_kept;
+
+static void battery_use_keep(void);
 
 bool battery_now(int *pct, bool *charging)
 {
@@ -468,6 +473,9 @@ bool battery_now(int *pct, bool *charging)
 	uint32_t now = plat_now_ms();
 
 	if (battery_poll_update(&g_battery, now, plat_battery)) redraw_now();
+	/* The cable ends a discharge: its average, if trusted, is the use the
+	 * next one starts from. Before the reading below clears it */
+	if (g_battery.charging && !was) battery_use_keep();
 	/* A full charge asked for ends with the cable out, or full */
 	if (was && !g_battery.charging) charge_full_end();
 	if (g_battery.valid && g_battery.pct >= 100) charge_full_end();
@@ -483,26 +491,39 @@ bool battery_now(int *pct, bool *charging)
 
 int battery_minutes_left(void)
 {
-	return battery_minutes_left_with(-1);
+	return battery_minutes_left_with(-1, 0);
 }
 
-int battery_minutes_left_with(int gauge_min)
+int battery_minutes_left_with(int gauge_min, int gauge_weight)
 {
 	uint32_t now = plat_now_ms();
 
 	battery_now(NULL, NULL);
-	return batt_eta_blend(gauge_min, batt_eta_minutes(&g_eta, now, BATT_EMPTY_PCT),
-	                      batt_eta_weight(&g_eta, now));
+	return batt_left_now(batt_use_minutes(&g_eta, now, g_use, BATT_EMPTY_PCT), gauge_min, gauge_weight,
+	                     batt_eta_minutes(&g_eta, now, BATT_EMPTY_PCT), batt_eta_weight(&g_eta, now));
 }
 
-/* The device's database key of what battery_eta_keep keeps */
+/* The device's database keys of what battery_eta_keep keeps: the average
+ * since the last charge, and the last known average use (ms a percent) */
 #define BATT_ETA_KEY "battery_since_charge"
+#define BATT_USE_KEY "battery_use"
+
+/* The average since the charge, once trusted whole, as the last known use,
+ * written to the card when it changed */
+static void battery_use_keep(void)
+{
+	g_use = batt_use_learn(&g_eta, plat_now_ms(), g_use);
+	if (g_use == g_use_kept) return;
+	if (db_set_int(db_dev(), BATT_USE_KEY, (int)g_use)) g_use_kept = g_use;
+	fprintf(stderr, "battery: the last known average use is %u s a percent\n", (unsigned)(g_use / 1000u));
+}
 
 void battery_eta_keep(void)
 {
 	char line[BATT_ETA_SAVED];
 
 	battery_now(NULL, NULL);
+	battery_use_keep();
 	batt_eta_save(&g_eta, plat_now_ms(), line, sizeof line);
 	if (line[0]) db_set_str(db_dev(), BATT_ETA_KEY, line);
 	else db_del(db_dev(), BATT_ETA_KEY);
@@ -511,7 +532,14 @@ void battery_eta_keep(void)
 void battery_eta_restore(void)
 {
 	char line[BATT_ETA_SAVED];
+	int use = db_get_int(db_dev(), BATT_USE_KEY, 0);
 
+	/* The last known use stays on the card, across charges: the time shows
+	 * from the first reading (battery_eta.h) */
+	if (use > 0 && batt_use_valid((uint32_t)use)) {
+		g_use = g_use_kept = (uint32_t)use;
+		fprintf(stderr, "battery: the last known average use, %u s a percent\n", (unsigned)(g_use / 1000u));
+	}
 	if (!db_get_str(db_dev(), BATT_ETA_KEY, line, sizeof line, "") || !line[0]) return;
 	batt_eta_load(&g_eta, line);
 	/* Taken back once: a start that ends without a power-off (a crash, a

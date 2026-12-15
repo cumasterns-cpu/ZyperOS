@@ -42,6 +42,16 @@
  * reading that rises with no cable (a gauge correcting itself), since what
  * was learned was about another charge.
  *
+ * Before either, from the first reading, the handheld's last known average
+ * use (batt_use_learn, batt_use_minutes): the since-charge average as it
+ * stood, trusted whole, when the last discharge ended at the cable or a
+ * power-off, kept on the card per handheld across charges. It is the
+ * player's own mix again, so the time shows from the first second on every
+ * handheld, the AXP2202's too, whose gauge says no current and whose
+ * average needs two falls; the gauge's current, as its average earns trust
+ * (batt_cur_weight), and the since-charge average, as it does, take over
+ * from it (batt_left_now).
+ *
  * What the corner writes left of the battery is batt_corner_kind's: the
  * time ("2h 15m", batt_eta_text), "On hold" at the charge limit, "Charged"
  * when full, and nothing while there is no time yet or none can come.
@@ -169,6 +179,12 @@ int batt_gauge_left(int now_mah, int full_mah, int ma, int floor_pct);
  * (src/charging.h) knows the CV tail, which the gauge's first read does not. */
 int batt_gauge_to_full(int now_mah, int full_mah, int limit, int ma);
 
+/* How much of the gauge's averaged current to trust over the last known
+ * average use, 0 to 100: a straight line over BETA_TAU_MS of reads since the
+ * cable came out (or the start), so one sample at a start (an idle instant's
+ * or a busy one's) does not stand for the player's use; 0 with none */
+int batt_cur_weight(const batt_cur *c, uint32_t now);
+
 /* How much of the since-charge average to trust, 0 to 100: none until it
  * has a rate, then rising in a straight line over 2 x BETA_TAU_MS from the
  * first rate, so the shown time moves into it a little at a time; after a
@@ -184,6 +200,37 @@ int batt_ramp(uint32_t elapsed, uint32_t start, uint32_t span);
 /* The two minutes (-1 for none) as one: `slow` by `weight` percent, `quick`
  * by the rest; the one that exists when only one does, -1 when neither */
 int batt_eta_blend(int quick, int slow, int weight);
+
+/* ---- the handheld's last known average use, from the first reading -------- */
+
+/* Kept as the ms one percent lasted, 0 for none: a percent in 10 s to a day */
+#define BATT_USE_MIN_MS  BETA_MIN_FALL_MS
+#define BATT_USE_MAX_MS  ((uint32_t)BETA_MAX_MIN * 60000u)
+
+/* Whether `ms_per_pct` is one batt_use_learn could have given (a value read
+ * back from the card is checked with it) */
+bool batt_use_valid(uint32_t ms_per_pct);
+
+/* The last known average use at `now`: the since-charge average's, as
+ * batt_eta_minutes reads it, once it is trusted whole (batt_eta_weight at
+ * 100), else `known` as it was. The caller asks at the end of a discharge
+ * (the cable coming, a power-off) and keeps the result. */
+uint32_t batt_use_learn(const batt_eta *e, uint32_t now, uint32_t known);
+
+/* The minutes left at `now` before `floor_pct`, from the latest reading at
+ * the last known average use, `ms_per_pct`: the part of a percent already
+ * gone counted as batt_eta_minutes counts it, and a fall that is late
+ * lowering it as it waits (no fall for X ms is under one percent in X ms).
+ * -1 with no reading or no known use, at the floor, or past BETA_MAX_MIN;
+ * else at least 1. */
+int batt_use_minutes(const batt_eta *e, uint32_t now, uint32_t ms_per_pct, int floor_pct);
+
+/* The time the corner shows off the cable, from the three, each -1 for
+ * none: the last known use's (`use_min`), taken over by the gauge's
+ * (`gauge_min`) by `gauge_weight` percent, and that by the since-charge
+ * average's (`since_min`) by `since_weight` percent. One alone is itself;
+ * none is -1. */
+int batt_left_now(int use_min, int gauge_min, int gauge_weight, int since_min, int since_weight);
 
 /* ---- what the corner writes ------------------------------------------------ */
 

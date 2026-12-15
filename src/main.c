@@ -4073,8 +4073,9 @@ typedef struct {
  * the time is to full, or to the charge limit when one is set, and is two
  * estimates blended: the straight line from the gauge's first read, and the
  * charging screen's (src/charging.h: CC then CV, after its 30 s settle) as it
- * settles. Off the cable, the gauge's charge over its current from the first
- * read (averaged since the cable came out, batt_cur), blended into the
+ * settles. Off the cable, the last known average use from the first reading,
+ * the gauge's charge over its current (averaged since the cable came out,
+ * batt_cur) blended in as that average earns trust, and both into the
  * average since the charge as that earns trust (battery_minutes_left).
  * A gauge with no current file (a simulator's, or a driver's with none)
  * gives the gauge's half nothing, and the falls carry on alone; on the cable
@@ -4138,7 +4139,7 @@ static corner_view corner_view_now(const status_marks *m)
 		int quick = ok && !r.online
 		          ? batt_gauge_left(r.now_mah, r.full_mah, batt_cur_mean(&cur, now), BATT_EMPTY_PCT) : -1;
 
-		in.minutes = battery_minutes_left_with(quick);
+		in.minutes = battery_minutes_left_with(quick, batt_cur_weight(&cur, now));
 		in.expect = m->batt > BATT_EMPTY_PCT;
 	}
 	v.kind = batt_corner_kind(&in);

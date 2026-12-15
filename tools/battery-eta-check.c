@@ -19,12 +19,18 @@
  *   - a stall (no fall for much longer than the rate says) slows it;
  *   - a reading that rises with no cable, a missing gauge, a fall read late
  *     and two falls read at once do not make a wrong number;
- *   - the corner's rounding.
+ *   - the corner's rounding;
+ *   - the handheld's last known average use: learned only from an average
+ *     trusted whole, kept across a charge, and a number from the first
+ *     reading of the next discharge on every gauge (the AXP2202's, with no
+ *     current and no fall yet, too), which the gauge and the falls take
+ *     over from with no jump.
  * No device, no SDL, no real-time sleeps. */
 #include "../src/battery_eta.h"
 
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static int failures;
@@ -701,6 +707,150 @@ static void corner(void)
 	CHECK(worst <= 3, "the blended time does not jump");
 }
 
+/* The time as the corner shows it off the cable (battery_minutes_left_with):
+ * the last known use, the gauge's (-1 for none) and the since-charge
+ * average, each by its trust */
+static int shown(const sim *s, uint32_t use, int gauge, int gauge_weight)
+{
+	return batt_left_now(batt_use_minutes(&s->e, s->now, use, FLOOR_PCT), gauge, gauge_weight, mins(s),
+	                     batt_eta_weight(&s->e, s->now));
+}
+
+/* The handheld's last known average use (battery_eta.h, batt_use_*) */
+static void last_known_use(uint32_t clock)
+{
+	sim s;
+	uint32_t use;
+	int first, prev, m, t, worst = 0, at_fall2 = -1;
+	double rate = 0.4;   /* percent a minute, a fall every 150 s */
+
+	/* A discharge teaches it only once its average is trusted whole */
+	start(&s, clock, 95.2);
+	run(&s, 10 * 60, rate, 5000);
+	CHECK(s.e.rated && batt_eta_weight(&s.e, s.now) < 100, "ten minutes in: a rate, not yet trusted whole");
+	CHECK(batt_use_learn(&s.e, s.now, 0) == 0, "a rate not trusted whole is not learned");
+	CHECK(batt_use_learn(&s.e, s.now, 123456) == 123456, "and the use known before stays");
+	run(&s, 30 * 60, rate, 5000);
+	CHECK(batt_eta_weight(&s.e, s.now) == 100, "forty minutes in: trusted whole");
+	use = batt_use_learn(&s.e, s.now, 0);
+	CHECK(batt_use_valid(use), "then it is learned");
+	CHECK(near(use / 1000.0, 60.0 / rate, 0.05), "the true time a percent lasts");
+
+	/* The cable comes (the average goes) and goes again: the next discharge
+	 * shows the time at its first reading, before any fall of its own */
+	batt_eta_note(&s.e, s.now + 1000, reading(&s), true);
+	CHECK(mins(&s) < 0, "the cable clears the since-charge average");
+	start(&s, s.now + 3600000u, 90.2);
+	CHECK(mins(&s) < 0, "a new discharge: no average of its own yet");
+	first = batt_use_minutes(&s.e, s.now, use, FLOOR_PCT);
+	CHECK(first > 0 && near(first, truth(&s, rate), 0.05), "the last known use gives the true time at the first reading");
+	CHECK(batt_use_minutes(&s.e, s.now, 0, FLOOR_PCT) < 0, "none known: none");
+	CHECK(shown(&s, use, -1, 0) == first, "a gauge with no current (the AXP2202's): the corner shows it at once");
+	CHECK(shown(&s, 0, -1, 0) < 0, "and with none known, nothing until the falls, as before");
+
+	/* The same load: the falls take over with no jump, a number all along */
+	prev = shown(&s, use, -1, 0);
+	for (t = 0; t < 60 * 60; t++) {
+		run(&s, 1, rate, 5000);
+		m = shown(&s, use, -1, 0);
+		CHECK(m > 0, "a number all the way");
+		if (s.e.rated && at_fall2 < 0) at_fall2 = m;
+		if (abs(m - prev) > worst) worst = abs(m - prev);
+		prev = m;
+	}
+	printf("  last known use, same load: first %d min (true %.0f), at the second fall %d, largest one-second step %d min\n",
+	       first, (90.2 - FLOOR_PCT) / rate, at_fall2, worst);
+	CHECK(worst <= 3, "the shown time does not jump as the falls come in");
+	CHECK(near(prev, truth(&s, rate), 0.06), "and an hour on it is the true time");
+
+	/* A heavier load than the one known: it starts at the known use's time,
+	 * which is too long, and moves to the true one as the falls earn trust */
+	start(&s, clock + 7777u, 90.2);
+	first = shown(&s, use, -1, 0);
+	worst = 0;
+	prev = first;
+	for (t = 0; t < 45 * 60; t++) {
+		run(&s, 1, 2.0 * rate, 5000);
+		m = shown(&s, use, -1, 0);
+		if (prev > 0 && m > 0 && abs(m - prev) * 5 > prev + 5) worst++;
+		prev = m;
+	}
+	CHECK(first > truth(&s, 2.0 * rate), "twice the load: the known use's time is longer at first");
+	CHECK(worst == 0, "no second moves it by a fifth on its way");
+	CHECK(near(prev, truth(&s, 2.0 * rate), 0.08), "forty-five minutes on it is the new load's");
+
+	/* A fall that is late lowers the rate the known use gives, as it waits */
+	start(&s, clock + 99u, 50.4);
+	first = batt_use_minutes(&s.e, s.now, 150000u, FLOOR_PCT);
+	s.now += 600000u;
+	CHECK(batt_use_minutes(&s.e, s.now, 150000u, FLOOR_PCT) > first,
+	      "ten minutes with no fall at a known 150 s a percent: more time, not less");
+	start(&s, clock, 2.3);
+	CHECK(batt_use_minutes(&s.e, s.now, use, FLOOR_PCT) < 0, "at the floor: none");
+	CHECK(!batt_use_valid(0) && !batt_use_valid(BATT_USE_MIN_MS - 1) && !batt_use_valid(BATT_USE_MAX_MS + 1) &&
+	      batt_use_valid(BATT_USE_MIN_MS) && batt_use_valid(BATT_USE_MAX_MS), "a kept value is held to its range");
+	{
+		batt_eta none;
+
+		memset(&none, 0, sizeof none);
+		CHECK(batt_use_minutes(&none, 1000, use, FLOOR_PCT) < 0, "no reading yet: none");
+	}
+}
+
+/* The gauge's current earns trust over the last known use as its average
+ * grows, and the three fold into one (batt_left_now) */
+static void use_and_gauge(void)
+{
+	batt_cur c;
+	sim s;
+	uint32_t use = 150000u;   /* 0.4 percent a minute */
+	int first, m, prev, t, worst = 0, g;
+
+	memset(&c, 0, sizeof c);
+	CHECK(batt_cur_weight(&c, 1000) == 0, "no current read: no weight");
+	batt_cur_note(&c, 1000, -500, true, false);
+	CHECK(batt_cur_weight(&c, 1000) == 0, "one sample: none yet");
+	batt_cur_note(&c, 1000 + BETA_TAU_MS / 2, -500, true, false);
+	CHECK(batt_cur_weight(&c, 1000 + BETA_TAU_MS / 2) == 50, "half after half the time constant");
+	CHECK(batt_cur_weight(&c, 1000 + BETA_TAU_MS) == 100, "all of it after one, the last read standing till now");
+	batt_cur_note(&c, 1000 + BETA_TAU_MS, -500, true, true);
+	CHECK(batt_cur_weight(&c, 2000 + BETA_TAU_MS) == 0, "the cable clears it");
+
+	CHECK(batt_left_now(100, -1, 0, -1, 0) == 100, "the known use alone is itself");
+	CHECK(batt_left_now(-1, 200, 0, -1, 0) == 200, "the gauge alone is itself, as with no use known");
+	CHECK(batt_left_now(-1, -1, 0, 300, 0) == 300, "the falls alone are themselves");
+	CHECK(batt_left_now(100, 200, 0, -1, 0) == 100, "a gauge not trusted yet: the known use");
+	CHECK(batt_left_now(100, 200, 50, -1, 0) == 150 && batt_left_now(100, 200, 100, -1, 0) == 200,
+	      "the gauge takes over by its weight");
+	CHECK(batt_left_now(100, 200, 50, 300, 100) == 300, "the falls trusted whole beat both");
+	CHECK(batt_left_now(-1, -1, 0, -1, 0) == -1, "none: none");
+
+	/* An RK817 at a start: one idle sample would say far too long (an R36S
+	 * Plus said 23h); the known use shows first, and the averaged current
+	 * takes over with no jump */
+	start(&s, 4242, 85.0);
+	memset(&c, 0, sizeof c);
+	batt_cur_note(&c, s.now, -108, true, false);
+	g = batt_gauge_left((int)(3000.0 * s.charge / 100.0), 3000, batt_cur_mean(&c, s.now), FLOOR_PCT);
+	first = shown(&s, use, g, batt_cur_weight(&c, s.now));
+	CHECK(g > 10 * 60, "the idle sample alone says more than ten hours");
+	CHECK(first > 0 && near(first, truth(&s, 0.4), 0.05), "the known use's time at the first read instead");
+	prev = first;
+	for (t = 0; t < 30 * 60; t++) {
+		run(&s, 1, 0.4, 5000);
+		/* 0.4 percent a minute of 3000 mAh: 720 mA, read every 8 s */
+		if (t % 8 == 0) batt_cur_note(&c, s.now, -720, true, false);
+		g = batt_gauge_left((int)(3000.0 * s.charge / 100.0), 3000, batt_cur_mean(&c, s.now), FLOOR_PCT);
+		m = shown(&s, use, g, batt_cur_weight(&c, s.now));
+		CHECK(m > 0, "a number all the way, with the gauge");
+		if (abs(m - prev) > worst) worst = abs(m - prev);
+		prev = m;
+	}
+	printf("  last known use with an RK817: idle sample %d min, first shown %d min, largest one-second step %d min\n",
+	       batt_gauge_left(2550, 3000, -108, FLOOR_PCT), first, worst);
+	CHECK(worst <= 3, "and no jump as the gauge and the falls take over");
+}
+
 int main(void)
 {
 	constant(0, 0.4, 5000);          /* a fall every 150 s */
@@ -726,6 +876,9 @@ int main(void)
 	gauge_charge();
 	blend();
 	corner();
+	last_known_use(1000);
+	last_known_use(0xFFFFFFFFu - 20u * 60u * 1000u);   /* across the clock's wrap */
+	use_and_gauge();
 	printf("the gauge's first number against the falls':\n");
 	compare(500, 1.0);
 	compare(900, 1.0);
