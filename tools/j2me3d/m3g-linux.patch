@@ -1,0 +1,208 @@
+J2ME Loader's M3G (JSR-184) on a desktop Linux JVM instead of Android.
+
+J2ME Loader runs M3G on Nokia's own M3G core, the C library Nokia's phones
+ran, through JNI. The core draws with OpenGL ES 1.1 into an EGL pbuffer on
+the default display: at bindTarget it puts the canvas's picture under the 3D
+scene, at releaseTarget it reads the result back into the canvas. None of
+that is Android's. Three small things are:
+
+- the canvas is an android.graphics.Bitmap, locked from bindTarget to
+  releaseTarget (AndroidBitmap_lockPixels). On a desktop JVM the canvas is a
+  Java int[] of 0xAARRGGBB pixels: the pixels are copied into a native buffer
+  at bind, in the byte order of an Android ARGB_8888 Bitmap, so the core takes
+  the same M3G_RGB8_32 path it takes on Android, and copied back at release;
+- its log goes to Android's log: here to stderr;
+- it includes the NDK's <GLES/egl.h>: here <EGL/egl.h>, and loads no
+  c++_shared, which only the NDK has.
+
+Graphics3D asks the canvas's Graphics for getPixels(), getPixelsWidth() and
+getPixelsHeight() where it asked for getBitmap().
+
+EPL-1.0, as the code it patches (Nokia's M3G, in J2ME Loader at 4c6da84).
+
+diff --color -ru a/app/src/main/cpp/m3g/jni/graphics3d.inl b/app/src/main/cpp/m3g/jni/graphics3d.inl
+--- a/app/src/main/cpp/m3g/jni/graphics3d.inl	2026-12-15 19:08:51
++++ b/app/src/main/cpp/m3g/jni/graphics3d.inl	2026-12-15 19:09:15
+@@ -15,14 +15,30 @@
+ *
+ */
+ #include "javax_microedition_m3g_Graphics3D.h"
+-#include <android/log.h>
+-#include <android/bitmap.h>
++#include <stdio.h>
++#include <stdlib.h>
+ 
+-#define  LOG_TAG    "M3G"
+-#define  LOGE(...)  __android_log_print(ANDROID_LOG_ERROR,LOG_TAG,__VA_ARGS__)
++#define  LOGE(...)  fprintf(stderr, "M3G: " __VA_ARGS__)
+ 
++/*
++ * On a desktop JVM the canvas is a Java int[] of 0xAARRGGBB pixels, not an
++ * Android Bitmap that can stay locked from bindTarget to releaseTarget. The
++ * pixels are copied into a native buffer at bind, in the byte order of an
++ * Android ARGB_8888 Bitmap (R, G, B, A), so the core takes the same
++ * M3G_RGB8_32 path it takes on Android, and copied back at release.
++ */
+ void* pixels_ptr;
++static jint *pixels_buf;
++static jsize pixels_len;
+ 
++static void argbToRgba(jint *p, jsize n)
++{
++    for (jsize i = 0; i < n; i++) {
++        unsigned int v = (unsigned int) p[i];
++        p[i] = (jint) ((v & 0xFF00FF00u) | ((v >> 16) & 0xFFu) | ((v & 0xFFu) << 16));
++    }
++}
++
+ /*
+  * Must be executed in UI thread
+  */
+@@ -119,12 +135,25 @@
+                             M3G_COLOR_BUFFER_BIT|M3G_DEPTH_BUFFER_BIT :
+                             M3G_COLOR_BUFFER_BIT) && m3gSetRenderHints((M3GRenderContext)aCtx, aHintBits))
+     {
+-        int ret = AndroidBitmap_lockPixels(aEnv, bitmap, &pixels_ptr);
+-        if (ret < 0) {
+-            LOGE("AndroidBitmap_lockPixels() failed ! error=%d", ret);
++        jintArray pixels = (jintArray) bitmap;
++        jsize n = aWidth * aHeight;
++        if (pixels == NULL || aEnv->GetArrayLength(pixels) < n) {
++            LOGE("bindGraphics: no pixels for %dx%d\n", aWidth, aHeight);
+             M3G_RAISE_EXCEPTION(aEnv, "java/lang/IllegalStateException")
+             return isImageTarget;
+         }
++        if (pixels_len < n) {
++            jint *b = (jint *) realloc(pixels_buf, (size_t) n * sizeof(jint));
++            if (b == NULL) {
++                M3G_RAISE_EXCEPTION(aEnv, "java/lang/OutOfMemoryError")
++                return isImageTarget;
++            }
++            pixels_buf = b;
++            pixels_len = n;
++        }
++        aEnv->GetIntArrayRegion(pixels, 0, n, pixels_buf);
++        argbToRgba(pixels_buf, n);
++        pixels_ptr = pixels_buf;
+ 	    m3gBindMemoryTarget((M3GRenderContext)aCtx, pixels_ptr, aWidth, aHeight, M3G_RGB8_32, (M3Guint)(aWidth * 4), 0);
+ 	    //glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+ 
+@@ -213,12 +242,14 @@
+ 
+     // Release used target surface
+ 
+-    int ret = AndroidBitmap_unlockPixels(aEnv, bitmap);
+-    pixels_ptr = NULL;
+-    if (ret < 0) {
+-        LOGE("AndroidBitmap_unlockPixels() failed ! error=%d", ret);
+-        M3G_RAISE_EXCEPTION(aEnv, "java/lang/IllegalStateException");
++    if (pixels_ptr != NULL) {
++        jintArray pixels = (jintArray) bitmap;
++        jsize n = aEnv->GetArrayLength(pixels);
++        if (n > pixels_len) n = pixels_len;
++        argbToRgba(pixels_buf, n);
++        aEnv->SetIntArrayRegion(pixels, 0, n, pixels_buf);
+     }
++    pixels_ptr = NULL;
+     /*
+     CMIDGraphics *cmidGraphics = MIDUnhandObject<CMIDGraphics>(aGraphicsHandle);
+ 
+diff --color -ru a/app/src/main/cpp/m3g/m3g_android_java_api.cpp b/app/src/main/cpp/m3g/m3g_android_java_api.cpp
+--- a/app/src/main/cpp/m3g/m3g_android_java_api.cpp	2026-12-15 19:08:51
++++ b/app/src/main/cpp/m3g/m3g_android_java_api.cpp	2026-12-15 19:09:15
+@@ -29,7 +29,7 @@
+ #include <stdlib.h>
+ #include <string.h>
+ 
+-#include <GLES/egl.h>
++#include <EGL/egl.h>
+ 
+ #define M3G_ASSERT(a)           ((void)(a))
+ #define M3G_BEGIN_PROFILE(a)    ((void)(a))
+diff --color -ru a/app/src/main/cpp/m3g/src/m3g_android.cpp b/app/src/main/cpp/m3g/src/m3g_android.cpp
+--- a/app/src/main/cpp/m3g/src/m3g_android.cpp	2026-12-15 19:08:51
++++ b/app/src/main/cpp/m3g/src/m3g_android.cpp	2026-12-15 19:09:15
+@@ -17,7 +17,8 @@
+ 
+ #include "m3g_defs.h"
+ 
+-#include <android/log.h>
++#include <stdarg.h>
++#include <stdio.h>
+ #include <zlib.h>
+ 
+ struct M3GLogger
+@@ -72,7 +73,8 @@
+ 	va_list args;
+ 
+ 	va_start(args, format);
+-	__android_log_vprint(ANDROID_LOG_WARN, "M3G", format, args);
++	fputs("M3G: ", stderr);
++	vfprintf(stderr, format, args);
+ 	va_end(args);
+ }
+ 
+diff --color -ru a/app/src/main/java/javax/microedition/m3g/Graphics3D.java b/app/src/main/java/javax/microedition/m3g/Graphics3D.java
+--- a/app/src/main/java/javax/microedition/m3g/Graphics3D.java	2026-12-15 19:08:51
++++ b/app/src/main/java/javax/microedition/m3g/Graphics3D.java	2026-12-15 19:09:21
+@@ -17,9 +17,6 @@
+ 
+ package javax.microedition.m3g;
+ 
+-import android.graphics.Bitmap;
+-import android.graphics.Rect;
+-
+ import java.util.Hashtable;
+ import java.util.Vector;
+ 
+@@ -47,7 +44,7 @@
+ 	//------------------------------------------------------------------
+ 
+ 	private long handle;
+-	private Bitmap buffer;
++	private int[] buffer;
+ 	private int cur_width, cur_height;
+ 
+ 	private Camera camera = null;
+@@ -166,9 +163,9 @@
+ 				throw new IllegalArgumentException();
+ 			}
+ 
+-			buffer = finalG.getBitmap();
+-			final int width = buffer.getWidth();
+-			final int height = buffer.getHeight();
++			buffer = finalG.getPixels();
++			final int width = finalG.getPixelsWidth();
++			final int height = finalG.getPixelsHeight();
+ 
+ 			Platform.executeInUIThread(
+ 					new M3gRunnable() {
+@@ -564,7 +561,7 @@
+ 												boolean depth,
+ 												int hintBits,
+ 												boolean aIsProperRenderer,
+-												Bitmap pixels);
++												int[] pixels);
+ 
+ 	private native static void _bindImage(long handle, long imgHandle, boolean depth, int hintBits);
+ 
+@@ -572,7 +569,7 @@
+ 												long surfaceHandle,
+ 												boolean aIsImageTarget,
+ 												boolean aIsProperRenderer,
+-												Bitmap pixels);
++												int[] pixels);
+ 
+ 	private native static void _releaseImage(long handle);
+ 
+diff --color -ru a/app/src/main/java/javax/microedition/m3g/Platform.java b/app/src/main/java/javax/microedition/m3g/Platform.java
+--- a/app/src/main/java/javax/microedition/m3g/Platform.java	2026-12-15 19:08:51
++++ b/app/src/main/java/javax/microedition/m3g/Platform.java	2026-12-15 19:09:21
+@@ -66,7 +66,6 @@
+ 		{
+ 			// UI thread is available, so load native library if not already loaded
+ 			if (!libraryLoaded) {
+-				System.loadLibrary("c++_shared");
+ 				System.loadLibrary("javam3g");
+ 				libraryLoaded = true;
+ 			}
