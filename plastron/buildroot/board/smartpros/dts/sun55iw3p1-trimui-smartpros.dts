@@ -1372,11 +1372,69 @@
 				  160 170 180 190 200 205 210 215 220 225 230 235 240 245 250 255>;
 	};
 
+	/*
+	 * The pads' and the LEDs' power: PK12 (the left pad's controller), PK16
+	 * (the right's) and PK18 (the LED chain), high for as long as the
+	 * system runs. TrimUI's system raises them from user space as it starts
+	 * (trimui_inputd: "enable left pad gpio", "enable right pad gpio",
+	 * "enable led gpio") and never lowers them; here each is a fixed
+	 * regulator that is always on, as the mainline port for this handheld
+	 * powers them, so they are up before any program runs. Never gpio-hogs:
+	 * the BSP's pinctrl adds its GPIO ranges after gpiochip_add_data(),
+	 * which sets hogs up, so a hog defers the whole pin controller for good,
+	 * and with it every device on its pins (both SD hosts)
+	 */
+	reg_pad_left: regulator-pad-left {
+		compatible = "regulator-fixed";
+		regulator-name = "pad-left";
+		gpio = <&pio PK 12 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+		regulator-boot-on;
+		regulator-always-on;
+	};
+
+	reg_pad_right: regulator-pad-right {
+		compatible = "regulator-fixed";
+		regulator-name = "pad-right";
+		gpio = <&pio PK 16 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+		regulator-boot-on;
+		regulator-always-on;
+	};
+
+	reg_leds: regulator-leds {
+		compatible = "regulator-fixed";
+		regulator-name = "leds";
+		gpio = <&pio PK 18 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+		regulator-boot-on;
+		regulator-always-on;
+	};
+
+	/*
+	 * The motor's power: PH12, high to run it. TrimUI's own system buzzes
+	 * the motor by PH12 alone (trimui_scened writes gpio236 1, waits 50 ms,
+	 * writes 0), and runtrimui.sh holds it low from the start. TrimUI's
+	 * tree gives its pwm-vibrator no supply, so that driver never raises
+	 * PH12 itself. Here PH12 is the vibrator's vcc-supply: pwm-vibra
+	 * enables it as an effect starts and disables it as the effect stops
+	 * (pwm_vibrator_start, pwm_vibrator_stop), and the fixed regulator,
+	 * not on at boot, asks for the line low at its probe, so it is low
+	 * from the start as TrimUI's script leaves it.
+	 */
+	reg_vibrator: regulator-vibrator {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc-vibrator";
+		gpio = <&pio PH 12 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+	};
+
 	pwm_vibrator: pwm_vibrator {
 		compatible = "pwm-vibrator";
 		status = "okay";
 		pwms = <&pwm0 7 50000 0>;
 		pwm-names = "enable";
+		vcc-supply = <&reg_vibrator>;
 	};
 };
 
@@ -1482,16 +1540,6 @@
 		pins = "PK13";
 		function = "gpio_in";
 	};
-
-	/*
-	 * A test build: no gpio-hogs on this controller (PK12 and PK16, the
-	 * pads' power, PK18 the LEDs', PH12 the rumble motor's). The BSP's
-	 * pinctrl adds its pin ranges after gpiochip_add_data(), which takes
-	 * the hogs; a hog finds no range, defers, and the whole controller
-	 * defers for good, and with it everything on its pins: both SD hosts.
-	 * TrimUI's system drives these lines from user space (trimui_inputd
-	 * sets PK12, PK16 and PK18 high, runtrimui.sh PH12 low).
-	 */
 };
 
 &r_pio {
@@ -1660,7 +1708,12 @@
 			pmu_usbad_cur = <2500>;
 			pmu_usb_typec_used = <1>;
 			det_acin_supply = <&gpio_power_supply>;
-			pmu_acin_usbid_drv = <&pio PH 12 GPIO_ACTIVE_LOW>;
+			/*
+			 * No pmu_acin_usbid_drv: TrimUI's tree gives it PH12, the
+			 * motor's power on this board (reg_vibrator). The driver
+			 * would take the line and drive it high at its probe
+			 * (axp2202_acin_vbus_det_init) once gpio_power_supply is on.
+			 */
 			pmu_vbus_det_gpio = <&pio PH 13 GPIO_ACTIVE_LOW>;
 		};
 
@@ -1795,12 +1848,22 @@
 				regulator-always-on;
 			};
 
+			/*
+			 * A test build: kept on, at the voltage the start left it.
+			 * With no consumer Linux turned it off 30 s in (try.6:
+			 * "axp2202-dcdc4: disabling"), and the mainline port for this
+			 * handheld found it to be bank K's I/O supply, where the pads'
+			 * power (PK12, PK16), their serial lines (PK13, PK17) and the
+			 * LEDs' power (PK18) are. The next start's log says its
+			 * voltage and bank K's level
+			 */
 			reg_dcdc4: dcdc4 {
 				regulator-name = "axp2202-dcdc4";
 				regulator-min-microvolt = <1000000>;
 				regulator-max-microvolt = <3700000>;
 				regulator-ramp-delay = <250>;
 				regulator-enable-ramp-delay = <1000>;
+				regulator-always-on;
 			};
 
 			reg_rtcldo: rtcldo {
