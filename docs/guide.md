@@ -454,7 +454,8 @@ and every list goes round: Down on the last row goes to the first, and a long
 list carries on past its end, while a held button stops at the end.
 
 **Search Games and Random Game.** **MENU > Search Games** finds any game by a
-few letters of its name, on any system. **Random Game** picks one and starts
+few letters of its name, on any system, and lists every game it finds, the
+best first. **Random Game** picks one and starts
 it, from every system in MENU or from one shelf in that system's menu.
 
 **MENU > Controls** lists the buttons on six pages, each drawn as your

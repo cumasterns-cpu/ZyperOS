@@ -324,7 +324,6 @@ scraper.names_n.one
 
 # search: no shot draws it yet
 search.heading
-search.some_of
 search.none
 
 # sgdb: no shot draws it yet

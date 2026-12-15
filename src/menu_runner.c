@@ -131,9 +131,8 @@ static menu_result menu_send(app *a, zr_rig *z, menu_key_fn on_key, void *ctx,
 static menu_result menu_side_key(app *a, zr_rig *z, menu_build_fn build,
                                  menu_key_fn on_key, void *ctx,
                                  const menu_row *rows, int sel,
-                                 unsigned how, in_button b)
+                                 unsigned how, in_button b, menu_row *now, int cap)
 {
-	static menu_row now[MENU_RUN_ROWS];
 	const char *heading;
 	char was[128];
 	menu_result r;
@@ -148,8 +147,8 @@ static menu_result menu_side_key(app *a, zr_rig *z, menu_build_fn build,
 	         rows[sel].value && !ROW_IS_NOTE(rows[sel]) ? rows[sel].value : "");
 	r = menu_send(a, z, on_key, ctx, b, sel);
 	if (r == MENU_DONE || !a->running || want_quit || g_message_stopped) return r;
-	n = build(ctx, now, MENU_RUN_ROWS, &heading);
-	if (n > MENU_RUN_ROWS) n = MENU_RUN_ROWS;
+	n = build(ctx, now, cap, &heading);
+	if (n > cap) n = cap;
 	uisound_cue(uisound_step(&g_steps,
 	                         sel >= n || strcmp(was, now[sel].value && !ROW_IS_NOTE(now[sel])
 	                                                 ? now[sel].value : ""), !a->in.pressed[b]));
@@ -253,11 +252,12 @@ static unsigned zyper_key(const zr_rig *z, unsigned t)
 	return pace_int(h, (int)lroundf(p.mouth * 50.0f));
 }
 
+/* `rows` and `now` hold `cap` rows each: the rows built for the frame, and
+ * built again to hear a side key's change (menu_side_key) */
 static menu_exit menu_run_body(app *a, const menu_style *st,
                                menu_build_fn build, menu_key_fn on_key,
-                               void *ctx, int lv)
+                               void *ctx, int lv, menu_row *rows, menu_row *now, int cap)
 {
-	menu_row rows[MENU_RUN_ROWS];
 	const char *heading = NULL;
 	int sel = st->start_sel, n = 0, b;
 	float k;
@@ -279,8 +279,8 @@ static menu_exit menu_run_body(app *a, const menu_style *st,
 	}
 	while (a->running && !want_quit && !g_message_stopped) {
 		if (z) zr_tick(z, plat_now_ms());
-		n = build(ctx, rows, MENU_RUN_ROWS, &heading);
-		if (n > MENU_RUN_ROWS) n = MENU_RUN_ROWS;
+		n = build(ctx, rows, cap, &heading);
+		if (n > cap) n = cap;
 		if (n <= 0) return MENU_LEFT_GONE;
 
 		/* The list is rebuilt every frame and can shrink under the cursor -
@@ -385,11 +385,11 @@ static menu_exit menu_run_body(app *a, const menu_style *st,
 		 * once. Sent before the press loop below, which skips them. */
 		if (on_key && in_repeat(&a->in, IN_LEFT))
 			if (menu_side_key(a, z, build, on_key, ctx, rows, sel,
-			                  menu_sound_at(st->sound, n, sel), IN_LEFT) == MENU_DONE)
+			                  menu_sound_at(st->sound, n, sel), IN_LEFT, now, cap) == MENU_DONE)
 				return MENU_LEFT_SCREEN;
 		if (on_key && in_repeat(&a->in, IN_RIGHT))
 			if (menu_side_key(a, z, build, on_key, ctx, rows, sel,
-			                  menu_sound_at(st->sound, n, sel), IN_RIGHT) == MENU_DONE)
+			                  menu_sound_at(st->sound, n, sel), IN_RIGHT, now, cap) == MENU_DONE)
 				return MENU_LEFT_SCREEN;
 		if (!a->running || want_quit || g_message_stopped) return MENU_LEFT_GONE;
 		/* A step can move the cursor too: a Controls row whose change put a
@@ -537,7 +537,24 @@ menu_exit menu_run(app *a, const menu_style *st,
 	/* And it opens and closes (panel_open): quit and power, and nothing left
 	 * to show, leave nothing to see go. */
 	lv = panel_open();
-	how = menu_run_body(a, st, build, on_key, ctx, lv);
+	{
+		/* MENU_RUN_ROWS rows on the stack, or a list as long as its screen
+		 * says (rows_max: Search Games', every game it finds) on the heap.
+		 * The side key's rebuild (menu_side_key) is done with by the time
+		 * a menu opened from it has ended, so one buffer serves them all,
+		 * as it always has, unless the list is longer */
+		static menu_row now_rows[MENU_RUN_ROWS];
+		menu_row rows[MENU_RUN_ROWS], *big = NULL, *r = rows, *nw = now_rows;
+		int cap = MENU_RUN_ROWS;
+
+		if (st->rows_max > MENU_RUN_ROWS && (big = malloc((size_t)st->rows_max * 2 * sizeof *big))) {
+			r = big;
+			nw = big + st->rows_max;
+			cap = st->rows_max;
+		}
+		how = menu_run_body(a, st, build, on_key, ctx, lv, r, nw, cap);
+		free(big);
+	}
 	g_menu_sel_to = -1;
 	panel_close(a, lv, how == MENU_LEFT_GONE);
 

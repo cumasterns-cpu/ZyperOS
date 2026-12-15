@@ -11,8 +11,10 @@
 
 /* ---------- MENU > Search Games ---------------------------------------- */
 
-/* The query on the on-screen keyboard, then what it finds (src/search.h) as a
- * list - the title, and the system it is on. A on one picks it: the menu
+/* The query on the on-screen keyboard, then every game it finds
+ * (src/search.h) as a list, best first - the title, and the system it is
+ * on - however many: held, the list goes faster the longer Up or Down is
+ * held, as every list does (DESIGN.md 11.3). A on one picks it: the menu
  * closes, and pick_launch puts the shelf on it and starts it, as A there
  * would. B on the list goes back to the keyboard with the query still in it,
  * to change it; B on the keyboard back to the menu. The query is kept for
@@ -20,8 +22,8 @@
  * and Favorites', whose games are on their own systems' shelves too. */
 typedef struct {
 	app       *a;
-	sr_item    hit[SR_SHOWN];
-	int        n, found, pick;
+	sr_item   *hit;        /* every game found, best first: `n` of them */
+	int        n, pick;
 	char       heading[160], note[160];
 } search_view;
 
@@ -42,10 +44,7 @@ static int search_build(void *ctx, menu_row *rows, int max, const char **heading
 		                        true };
 	}
 	rows[n++] = MENU_RULE;
-	if (v->found > v->n)
-		snprintf(v->note, sizeof v->note, T(S_SEARCH_SOME_OF), v->n, v->found);
-	else
-		snprintf(v->note, sizeof v->note, TN(S_SEARCH_FOUND, v->found), v->found);
+	snprintf(v->note, sizeof v->note, TN(S_SEARCH_FOUND, v->n), v->n);
 	rows[n++] = MENU_NOTE(v->note);
 	return n;
 }
@@ -65,12 +64,18 @@ bool search_screen(app *a, int *shelf, int *game)
 {
 	static char query[64];
 	search_view v;
-	sr_item *items;
+	sr_item *items, *hits;
 	int i, k, n = 0, total = 0;
 	bool picked = false;
 
 	for (i = 0; i < a->sys.count; i++) total += sys_games(&a->view[i])->count;
 	if (total <= 0 || !(items = malloc((size_t)total * sizeof *items))) {
+		uisound_play(DS_SOUND_DENY);
+		return false;
+	}
+	/* Room for every game, so every one a query finds is listed */
+	if (!(hits = malloc((size_t)total * sizeof *hits))) {
+		free(items);
 		uisound_play(DS_SOUND_DENY);
 		return false;
 	}
@@ -87,14 +92,20 @@ bool search_screen(app *a, int *shelf, int *game)
 	}
 	memset(&v, 0, sizeof v);
 	v.a = a;
+	v.hit = hits;
 	while (!picked && a->running && !want_quit && !g_menu_closing) {
-		menu_style st = { .fixed_w = menu_std_width(a), .accent = MENU_ZYPEROS };
+		/* Its rows: every game found, the rule and the count under them */
+		menu_style st = { .fixed_w = menu_std_width(a), .accent = MENU_ZYPEROS, .rows_max = n + 2 };
 		kb_result kr = keyboard_prompt(a, T(S_SEARCH_TITLE), query, (int)sizeof query);
 
 		if (kr == KB_POWER) { power_off(a); break; }
 		if (kr != KB_ACCEPT || !query[0]) break;
-		v.found = sr_search(query, items, n, v.hit, SR_SHOWN);
-		v.n = v.found < SR_SHOWN ? v.found : SR_SHOWN;
+		{
+			unsigned t0 = plat_now_ms();
+
+			v.n = sr_search(query, items, n, v.hit, n);
+			fprintf(stderr, "search: %d of %d games, %u ms\n", v.n, n, plat_now_ms() - t0);
+		}
 		if (!v.n) {
 			char msg[192];
 
@@ -112,6 +123,7 @@ bool search_screen(app *a, int *shelf, int *game)
 			picked = true;
 		}
 	}
+	free(hits);
 	free(items);
 	return picked;
 }

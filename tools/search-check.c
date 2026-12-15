@@ -34,7 +34,7 @@ static int find(const char *q, sr_item *out, int max)
 int main(void)
 {
 	char b[128];
-	sr_item r[SR_SHOWN];
+	sr_item r[NLIB];
 	int n;
 
 	printf("folding:\n");
@@ -48,40 +48,42 @@ int main(void)
 	ck(!strcmp(b, "abc"), "cut to the buffer");
 
 	printf("what a query finds:\n");
-	n = find("mario", r, SR_SHOWN);
+	n = find("mario", r, NLIB);
 	ck(n == 4, "every title with the word, from every system");
 	ck(n >= 1 && !strcmp(r[0].title, "Mario Kart DS"), "a title it starts first");
 	ck(n == 4 && !strcmp(r[3].title, "Super Mario World"), "then the rest by title");
-	n = find("zelda link", r, SR_SHOWN);
+	n = find("zelda link", r, NLIB);
 	ck(n == 1 && r[0].shelf == 0 && r[0].game == 0, "every word, in any order and place");
-	n = find("pokemon", r, SR_SHOWN);
+	n = find("pokemon", r, NLIB);
 	ck(n == 1 && r[0].shelf == 2, "without its accent");
-	n = find("POKÉMON emer", r, SR_SHOWN);
+	n = find("POKÉMON emer", r, NLIB);
 	ck(n == 1, "with it, in capitals, and a word cut short");
-	n = find("rev 1", r, SR_SHOWN);
+	n = find("rev 1", r, NLIB);
 	ck(n == 1 && !strcmp(r[0].title, "Super Mario Bros. 3"), "a dump's tags, in its file name");
-	n = find("disc", r, SR_SHOWN);
+	n = find("disc", r, NLIB);
 	ck(n == 1 && r[0].shelf == 4, "file name only, still found");
-	n = find("mario usa", r, SR_SHOWN);
+	n = find("mario usa", r, NLIB);
 	ck(n == 4, "a word in the title and one in the file name");
-	n = find("contra", r, SR_SHOWN);
+	n = find("contra", r, NLIB);
 	ck(n == 1, "one word, one game");
-	n = find("metroid", r, SR_SHOWN);
+	n = find("metroid", r, NLIB);
 	ck(n == 0, "nothing for a game that is not there");
-	n = find("mario zelda", r, SR_SHOWN);
+	n = find("mario zelda", r, NLIB);
 	ck(n == 0, "every word, not any");
-	ck(find("", r, SR_SHOWN) == 0 && find("  !!  ", r, SR_SHOWN) == 0,
+	ck(find("", r, NLIB) == 0 && find("  !!  ", r, NLIB) == 0,
 	   "nothing for nothing typed");
 
-	printf("how many are shown:\n");
+	printf("how many are listed:\n");
+	n = find("a", r, NLIB);
+	ck(n == NLIB, "every game it finds, however many (each title here has an a)");
+	ck(r[NLIB - 1].title != NULL, "and every one is filled in");
 	n = find("a", r, 2);
-	ck(n > 2, "the count is all it found");
-	ck(r[0].title && r[1].title, "and the first ones are filled");
+	ck(n == NLIB && r[0].title && r[1].title, "the count is all it found, past what fits in `out`");
 
 	printf("the order:\n");
-	n = find("final", r, SR_SHOWN);
+	n = find("final", r, NLIB);
 	ck(n == 1, "Final Fantasy VII");
-	n = find("dr", r, SR_SHOWN);
+	n = find("dr", r, NLIB);
 	ck(n >= 1 && !strcmp(r[0].title, "Dr. Mario"), "a title that starts with it first");
 	if (fails) { printf("search-check: %d FAILED\n", fails); return 1; }
 	printf("search-check: ok\n");
