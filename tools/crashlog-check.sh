@@ -11,7 +11,9 @@
 # too, W when the kernel's line has U-Boot's zyreset=chip; and on a board
 # with no pstore (the Brick), the session's marker and the PMIC's word: H W
 # after a warm restart, H X after a power-off the PMIC made, nothing for a
-# battery that ran out. The boot partition is the device's, so not here. Runs with
+# battery that ran out; and a console that lost its power-off line in the RAM
+# is no reset after a clean stop (zyperos.init's shutdown.txt, let go at the
+# start after). The boot partition is the device's, so not here. Runs with
 # the computer's sh; the device's is busybox 1.37's ash.
 set -u
 CRASHLOG=plastron/buildroot/board/px2/rootfs-overlay/usr/sbin/crashlog
@@ -97,6 +99,35 @@ run
 r=$(ls "$T/logs"/crash-*.txt 2> /dev/null | head -n 1)
 grep -q 'reset before this start' "$r" 2> /dev/null && grep -q 'thermal shutdown' "$r" &&
 	ok "a report of the reset, with the console" || bad "no report of a reset: $(cat "$T/out")"
+
+echo "a clean stop whose kernel line the RAM lost (an R36H off and on within seconds)"
+STOP=$T/card/.plastron/shutdown.txt
+# zyperos.init's stop ran: its file on the card. The console's end, as the
+# R36H's RAM kept it: the power-off line with bits gone, or not there at all
+fresh
+mkdir -p "${STOP%/*}"
+echo 'stop at 2026-12-15 01:18:50, uptime 18.69 s: the start'"'"'s marker gone' > "$STOP"
+printf '[   18.687344] cardslot: stopped\n[   19.043770] panel-generic-dsi ff450000.dsi.0: Skipping unprepare of already unprepared panel[   11.04<652] reboot: Xowes eown\n' \
+	> "$T/pstore/console-ramoops-0"
+run
+[ "$(reports)" = 0 ] && [ ! -f "$T/lastboot" ] && ok "a power-off line with bits gone after a clean stop: nothing" ||
+	bad "a report after a clean stop: $(cat "$T/out")"
+[ ! -f "$STOP" ] && ok "  ...the stop's file let go" || bad "  ...the stop's file is still there"
+grep -q 'ended with a clean stop' "$T/kmsg" 2> /dev/null && ok "  ...said in the kernel's log" || bad "  ...not said in the kernel's log"
+fresh
+mkdir -p "${STOP%/*}"
+echo 'stop at 2026-12-15 01:18:30, uptime 13.53 s' > "$STOP"
+printf '[   11.780504] zyperos: power: POWER pressed\n[   13.528070] hwdog: stopped at the shutdown\n[   13.850931] panel-generic-dsi ff450000.dsi.0: Skipping unprepare of already unprepared panel\n' \
+	> "$T/pstore/console-ramoops-0"
+run
+[ "$(reports)" = 0 ] && ok "no power-off line at all after a clean stop: nothing" || bad "a report after a clean stop with no last line"
+# The same console with no clean stop: a reset, as before; and the file a
+# start before left is no word on the start after
+printf '[   11.780504] zyperos: power: POWER pressed\n[   13.528070] hwdog: stopped at the shutdown\n' > "$T/pstore/console-ramoops-0"
+run
+[ "$(reports)" = 1 ] && grep -q 'reset before this start' "$(ls "$T/logs"/crash-*.txt | head -n 1)" &&
+	ok "the same console with no clean stop since: a reset" ||
+	bad "no reset report without a clean stop: $(reports) reports"
 
 echo "the newest three kept"
 fresh

@@ -282,6 +282,22 @@ if [ -f "$ZYSTART" ]; then
 	was_at=$(sed -n 's/^start=\(.*\)$/\1/p' "$ZYSTART" 2> /dev/null | head -n 1)
 	[ -n "$was_stage" ] || was_stage=C1
 fi
+# A clean stop since the start before: ZyperOS's init writes STOPPED at every
+# power-off and restart it makes (zyperos.init's stop, once the launcher is
+# gone), and this lets it go, so it speaks for the start before alone. A
+# console from such a start that does not end in the kernel's own power-off
+# or restart line lost its end in the RAM: no reset. An R36H turned off and
+# on again within seconds (2026-12-14) kept its RAM's buffer with bits gone:
+# "reboot: Power down" read back as "reboot: Xowes eown", and twice that line
+# was not there at all, each time after the stop's own lines (POWER pressed,
+# a power-off asked of launch.sh, hwdog and cardslot stopped, the panel's
+# shutdown). Three "resets" in 40 s, each a power-off he asked for.
+STOPPED=${STOPPED:-${ZYSTART%/*}/shutdown.txt}
+was_stopped=
+if [ -f "$STOPPED" ]; then
+	was_stopped=1
+	rm -f "$STOPPED"
+fi
 if mkdir -p "${ZYSTART%/*}" 2> /dev/null &&
    printf 'start=%s\nstage=C1\n' "$(date '+%Y-%m-%d %H:%M:%S')" > "$ZYSTART" 2> /dev/null; then
 	[ -n "$SESSION" ] && head -n 1 "$ZYSTART" 2> /dev/null > "$SESSION"
@@ -302,6 +318,11 @@ console=$PSTORE/console-ramoops-0
 reset=
 if [ -z "$dumps" ] && [ -f "$console" ]; then
 	tail -c 4096 "$console" | grep -q -E 'reboot: (Restarting system|Power down)' || reset=1
+	if [ -n "$reset" ] && [ -n "$was_stopped" ]; then
+		reset=
+		echo "crashlog: the start before ended with a clean stop; its kernel log's end was lost in the RAM: nothing to report" \
+			2> /dev/null > "${KMSG:-/dev/kmsg}"
+	fi
 fi
 # The RAM kept nothing at all, and the start before never reached the home:
 # a report from its marker alone. With a console, the console says how it

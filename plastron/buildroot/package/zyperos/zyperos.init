@@ -431,7 +431,9 @@ stop() {
 	# its next start reported a start that never reached the home
 	# (2026-12-01, test.10; the kernel's log, where the lines above go, is
 	# lost with the power). Absent after a power-off: this never ran, or
-	# nothing it wrote reached the card. The last stop's alone.
+	# nothing it wrote reached the card. The last stop's alone: plastron's
+	# crashlog reads it at the next start (a clean stop, so a kernel log
+	# whose end the RAM lost is no reset) and lets it go.
 	if [ -d "${ZYSTART%/*}" ]; then
 		if [ -e "$ZYSTART" ]; then said="still there"; else said="gone"; fi
 		echo "stop at $(date '+%Y-%m-%d %H:%M:%S'), uptime $(cut -d' ' -f1 /proc/uptime) s: the start's marker $said" \
