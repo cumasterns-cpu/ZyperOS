@@ -1,0 +1,42 @@
+# The 32-bit ARM (armhf) libraries PortMaster's 32-bit ports load from the
+# system, in /usr/lib32 (package/lib32, built by configs/lib32_defconfig),
+# on the handhelds that have them (board/zyperos/ports-lib32.config). The
+# same fields as ports-libs.txt beside this: the library (under /usr/lib32),
+# its package and option in configs/lib32_defconfig ("-" where another
+# brings it in), and who loads it. Found 2026-12-14 from the armhf programs
+# in PortMaster's ports (56 ports with armhf programs, 14 of them with no
+# other: the libraries each one's programs ask for that it does not carry),
+# and from box86, which those 14 run x86 games with: it loads the system's
+# own armhf build of each library it wraps where there is one.
+# plastron's scripts/release.sh checks the image has each one
+# (scripts/ports-libs.sh), and ZyperOS's make check-portlibs that each
+# option is set.
+libc.so.6           glibc        -                        every armhf program (the C library)
+libm.so.6           glibc        -                        every armhf program but a few
+libdl.so.2          glibc        -                        box86, and 11 of the 14 armhf-only ports
+libpthread.so.0     glibc        -                        box86, and all 14 armhf-only ports
+librt.so.1          glibc        -                        box86, and 10 of the armhf-only ports
+libresolv.so.2      glibc        -                        box86 (Braid, Freedom Planet, Guacamelee, Iconoclasts)
+libgcc_s.so.1       gcc-final    -                        11 of the armhf-only ports
+libstdc++.so.6      gcc-final    BR2_TOOLCHAIN_BUILDROOT_CXX  Fire Arrow, Freedom Planet, Mystik Belle, Pixel Skater Dude, Risk of Rain, Waking Mars
+libSDL2-2.0.so.0    sdl2         BR2_PACKAGE_SDL2         box86's games, Fire Arrow, Mystik Belle, NFSHP2, Nox, Pixel Skater Dude, Risk of Rain
+libSDL2_image-2.0.so.0 sdl2_image BR2_PACKAGE_SDL2_IMAGE  Fire Arrow
+libSDL2_mixer-2.0.so.0 sdl2_mixer BR2_PACKAGE_SDL2_MIXER  box86's wrapped SDL2_mixer
+libSDL2_ttf-2.0.so.0 sdl2_ttf    BR2_PACKAGE_SDL2_TTF     box86's wrapped SDL2_ttf
+libEGL.so.1         mesa3d-px2   BR2_PACKAGE_MESA3D_PX2   SDL2's OpenGL ES, and the gl4es box86's games carry
+libGLESv2.so.2      mesa3d-px2   BR2_PACKAGE_MESA3D_PX2   NFSHP2, and the gl4es box86's games carry
+libGLESv1_CM.so.1   mesa3d-px2   BR2_PACKAGE_MESA3D_PX2   the gl4es builds that draw with OpenGL ES 1.1
+libgbm.so.1         mesa3d-px2   BR2_PACKAGE_MESA3D_PX2   SDL2's KMSDRM display
+gbm/dri_gbm.so      mesa3d-px2   BR2_PACKAGE_MESA3D_PX2   libgbm.so.1, its backend (Mesa's -Dgbm-backends-path, plastron's external.mk)
+libz.so.1           libzlib      BR2_PACKAGE_ZLIB         Fire Arrow, Mystik Belle, Pixel Skater Dude, Risk of Rain, Waking Mars, box86's wrapped zlib
+libasound.so.2      alsa-lib     BR2_PACKAGE_ALSA_LIB     SDL2's sound, and box86's wrapped ALSA
+ladspa/zyperos_eq.so zyperos-eq  BR2_PACKAGE_ZYPEROS_EQ   every port's sound chain (sd/zyperos/eq-port.sh): the equalizer and the boost
+libopenal.so.1      openal       BR2_PACKAGE_OPENAL       Fire Arrow, Waking Mars, box86's wrapped OpenAL
+libvorbisfile.so.3  libvorbis    BR2_PACKAGE_LIBVORBIS    box86's wrapped libvorbisfile
+libpng16.so.16      libpng       BR2_PACKAGE_LIBPNG       Waking Mars, box86's wrapped libpng
+libjpeg.so.8        jpeg-turbo   BR2_PACKAGE_JPEG         Waking Mars
+libfreetype.so.6    freetype     BR2_PACKAGE_FREETYPE     Fire Arrow, box86's wrapped FreeType
+libfontconfig.so.1  fontconfig   BR2_PACKAGE_FONTCONFIG   the GoldSrc and Source engines' ports (Half-Life, Left 4 Dead 2)
+libbz2.so.1.0       bzip2        BR2_PACKAGE_BZIP2        Fire Arrow
+libzip.so.5         libzip       BR2_PACKAGE_LIBZIP       Risk of Rain
+libpulse.so.0       libpulse     BR2_PACKAGE_LIBPULSE     box86's wrapped PulseAudio client, and the libraries 32-bit ports carry from Debian

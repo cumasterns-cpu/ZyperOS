@@ -61,7 +61,18 @@ CONF
 fi
 
 slave=${1:?eq-port.sh: which PCM the port mixes into}
-plugin=${2:-/usr/lib/ladspa/zyperos_eq.so}
+# Where alsa-lib looks for the plugin, by its label, folder by folder: the
+# system's own, then the 32-bit one, for the ports that are armhf programs
+# (plastron's lib32 puts the plugin's armhf build there). It passes over a
+# file it cannot load, the other architecture's, so each port gets the
+# plugin built for it. Named by its file, the 64-bit plugin was the one
+# every port loaded, and a 32-bit port's sound did not open at all. A
+# PLUGIN given (a check's build) is looked for in its own folder.
+if [ -n "${2:-}" ]; then
+	path=${2%/*}
+else
+	path=/usr/lib/ladspa:/usr/lib32/ladspa
+fi
 cat <<CONF
 # The equalizer over this port's sound (ZyperOS's sd/zyperos/eq-port.sh),
 # the program's rate and channels made the mix's first
@@ -77,10 +88,9 @@ pcm.!default {
 pcm.zyperos_eq {
 	type ladspa
 	slave.pcm "plug:$slave"
-	path "${plugin%/*}"
+	path "$path"
 	plugins [ {
 		label zyperos_eq
-		filename "$plugin"
 		policy none
 		input { bindings { 0 "Input L" 1 "Input R" } }
 		output { bindings { 0 "Output L" 1 "Output R" } }

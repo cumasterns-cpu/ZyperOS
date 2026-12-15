@@ -745,6 +745,72 @@ out=$(sh "$LIBS" "$D/no-such-root" 2>&1)
 s=$?
 if [ "$s" -eq 2 ]; then ok "no root folder: an error"; else fail "no root folder: exit $s, $out"; fi
 
+# The 32-bit ARM libraries (plastron's lib32), for PortMaster's 32-bit
+# ports: no image had the armhf loader or any library for it before
+# 1.1.2, and every armhf port stopped at its start ("box86: cannot execute:
+# required file not found", Shovel Knight on the R36S's 1.1.1). Their list
+# (board/zyperos/ports-libs-armhf.txt): each option set in the build that
+# makes them (configs/lib32_defconfig); the RK3326 handhelds' systems take
+# them (board/zyperos/ports-lib32.config in their flavor, BR2_PACKAGE_LIB32
+# set there), the A133 and A523 ones, whose GPU drivers are closed 64-bit
+# ones, do not
+echo "the 32-bit ARM libraries:"
+L32=$P/board/zyperos/ports-libs-armhf.txt
+C32=$P/configs/lib32_defconfig
+F32=zyperos/ports-lib32.config
+[ -f "$L32" ] || fail "no $L32"
+[ -f "$C32" ] || fail "no $C32"
+n32=0
+while read -r so pkg opt who; do
+	case $so in '' | '#'*) continue ;; esac
+	n32=$((n32 + 1))
+	[ -n "$who" ] || fail "$L32: $so says no one who loads it"
+	[ "$opt" = - ] || grep -q "^$opt=y" "$C32" || fail "$so: $opt is not set in $C32 ($pkg): $who"
+done < "$L32"
+[ "$n32" -gt 0 ] && ok "$n32 32-bit libraries, each option set in configs/lib32_defconfig" || fail "$L32 lists no library"
+grep -qx 'BR2_PACKAGE_LIB32=y' "$P/board/$F32" || fail "$F32 does not set BR2_PACKAGE_LIB32"
+for flavor in "$P"/board/*/*.flavor; do
+	frags=$(sed -n 's/^FRAGMENTS=//p' "$flavor")
+	dev=$(sed -n 's/^DEVICE=//p' "$flavor")
+	defc=$(sed -n 's/^DEFCONFIG=//p' "$flavor")
+	[ -n "$dev" ] || continue
+	case " $frags " in *" $F32 "*) has=1 ;; *) has= ;; esac
+	if grep -q '^BR2_PACKAGE_MESA3D_PX2=y' "$P/configs/$defc" && [ "$dev" != qemu ]; then
+		[ -n "$has" ] && ok "$dev (Mesa's Panfrost, an RK3326): the 32-bit libraries" ||
+			fail "$dev's flavor ($flavor) has no $F32: its 32-bit ports find no loader"
+	else
+		[ -z "$has" ] && ok "$dev (no 32-bit build of its GPU driver): none" ||
+			fail "$dev's flavor ($flavor) takes $F32, but no 32-bit build of its GPU driver exists"
+	fi
+done
+# And plastron's release check: a root with the armhf loader and every one
+# of them in /usr/lib32 passes and counts them; one gone fails and names
+# it; a root without the loader is not asked for them
+cp -R "$D/full" "$D/armhf"
+mkdir -p "$D/armhf/lib" "$D/armhf/usr/lib32/gbm" "$D/armhf/usr/lib32/ladspa"
+: > "$D/armhf/lib/ld-linux-armhf.so.3"
+grep -v '^[[:space:]]*#' "$L32" | awk 'NF { print $1 }' > "$D/names32"
+while read -r so; do : > "$D/armhf/usr/lib32/$so"; done < "$D/names32"
+if out=$(sh "$LIBS" "$D/armhf" 2>&1) && printf '%s\n' "$out" | grep -q "all $n32 32-bit libraries"; then
+	ok "a root with the armhf loader and all $n32 in /usr/lib32: passes"
+else
+	fail "a root with the armhf loader and all its libraries: $out"
+fi
+rm -f "$D/armhf/usr/lib32/libSDL2-2.0.so.0"
+out=$(sh "$LIBS" "$D/armhf" 2>&1)
+s=$?
+if [ "$s" -eq 1 ] && [ "$(printf '%s\n' "$out" | grep -c 'is not in the image')" -eq 1 ] &&
+	printf '%s\n' "$out" | grep -q "the 32-bit libSDL2-2.0.so.0 is not in the image's /usr/lib32 (sdl2, BR2_PACKAGE_SDL2"; then
+	ok "the 32-bit SDL2 gone: fails and names it"
+else
+	fail "the 32-bit SDL2 gone: exit $s, $out"
+fi
+if out=$(sh "$LIBS" "$D/full" 2>&1) && ! printf '%s\n' "$out" | grep -q '32-bit'; then
+	ok "a root without the armhf loader (the A133 and A523 handhelds'): not asked for them"
+else
+	fail "a root without the armhf loader: $out"
+fi
+
 rm -rf "$D" "$D.list" "$D.cmds" "$D.py" "$D.dev" "$D.board"
 if [ "$fails" -gt 0 ]; then
 	echo "check-portlibs: $fails failed"

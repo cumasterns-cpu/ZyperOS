@@ -328,6 +328,19 @@ if [ -n "$DEV" ]; then
 	touch "$plastron_started"
 fi
 
+# The 32-bit ARM libraries an image carries (package/lib32): their own
+# build first (FLAVOR=lib32, configs/lib32_defconfig), into this output's
+# -lib32 sibling, the way this one builds (a release's, with its
+# legal-info; a development one's; a clean one's). Then the package copies
+# them in again, so the image has what that build has now.
+if grep -q '^BR2_PACKAGE_LIB32=y' "$OUTPUT/.config"; then
+	lib32_targets=all
+	[ -z "${PLASTRON_RELEASE:-}" ] || lib32_targets="all legal-info"
+	# shellcheck disable=SC2086 # make's targets, each a word
+	FLAVOR=lib32 PLASTRON_OUTPUT=$OUTPUT-lib32 sh /src/scripts/build.sh $lib32_targets
+	make -C "$OUTPUT" -s --no-print-directory lib32-dirclean
+fi
+
 make -C "$OUTPUT" "$@"
 [ -z "$DEV" ] || plastron_record "$OUTPUT" "$plastron_started"
 # Which plastron this output was last built from, for make sdk to name in the

@@ -8,6 +8,17 @@ config BR2_PLASTRON_DEVICE
 	  packages read for the device's Diatom port, splash, payload and
 	  /etc/zyperos/system. QEMU's system is the Pixel 2's.
 
+config BR2_PLASTRON_LIB32_WORLD
+	bool "32-bit ARM libraries for an aarch64 system"
+	depends on BR2_arm
+	help
+	  This build is no handheld's system: it is the 32-bit ARM
+	  (armhf) libraries an RK3326 handheld's aarch64 system carries
+	  in /usr/lib32 for PortMaster's 32-bit ports
+	  (configs/lib32_defconfig, package/lib32). Its C library is
+	  built to look for libraries in /usr/lib32 first, and its Mesa
+	  for its GBM backend there, where package/lib32 puts them.
+
 source "$BR2_EXTERNAL_PX2_PATH/package/splash/Config.in"
 source "$BR2_EXTERNAL_PX2_PATH/package/mesa3d-px2/Config.in"
 source "$BR2_EXTERNAL_PX2_PATH/package/powerkey/Config.in"
@@ -34,3 +45,4 @@ source "$BR2_EXTERNAL_PX2_PATH/package/brick-rootswitch/Config.in"
 source "$BR2_EXTERNAL_PX2_PATH/package/mali-g57/Config.in"
 source "$BR2_EXTERNAL_PX2_PATH/package/aic8800-firmware/Config.in"
 source "$BR2_EXTERNAL_PX2_PATH/package/smartpros-kmods/Config.in"
+source "$BR2_EXTERNAL_PX2_PATH/package/lib32/Config.in"

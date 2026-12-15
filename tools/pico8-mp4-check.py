@@ -248,7 +248,9 @@ exit 0
 # The PCMs every port has: plug to the mix's 48 kHz stereo (#413: left to
 # the program's rate, PICO-8's 22050 Hz was refused) -> zyperos_eq (the
 # plugin) -> plug -> the mix. No stage is ever added for your PICO-8's
-# quiet, which is the plugin's own (the shared file's cut).
+# quiet, which is the plugin's own (the shared file's cut). The plugin by
+# its label, in the system's folder and then the 32-bit one, so a 32-bit
+# port loads the plugin built for it.
 RC3_PCMS = """# The equalizer over this port's sound (ZyperOS's sd/zyperos/eq-port.sh),
 # the program's rate and channels made the mix's first
 pcm.!default {
@@ -263,10 +265,9 @@ pcm.!default {
 pcm.zyperos_eq {
 	type ladspa
 	slave.pcm "plug:%s"
-	path "/usr/lib/ladspa"
+	path "/usr/lib/ladspa:/usr/lib32/ladspa"
 	plugins [ {
 		label zyperos_eq
-		filename "/usr/lib/ladspa/zyperos_eq.so"
 		policy none
 		input { bindings { 0 "Input L" 1 "Input R" } }
 		output { bindings { 0 "Output L" 1 "Output R" } }

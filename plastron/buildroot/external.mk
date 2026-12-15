@@ -137,3 +137,22 @@ endif
 ifeq ($(BR2_PACKAGE_MESA3D_PX2),y)
 SDL2_CONF_OPTS += --enable-video-opengl
 endif
+
+# The 32-bit ARM (armhf) libraries of an aarch64 system (configs/
+# lib32_defconfig): package/lib32 puts them in that system's /usr/lib32,
+# beside its own 64-bit ones in /lib and /usr/lib, and the 32-bit loader
+# has to find them there by itself, as PortMaster's 32-bit ports and the
+# box86 they run x86 games with expect of a system that has armhf
+# libraries in /usr/lib32. glibc's loader looks in its
+# slibdir and its libdir when nothing else names a folder, so its slibdir
+# is /usr/lib32: its own libraries go there, and its loader looks there
+# first, then in /usr/lib, where it passes over the system's 64-bit
+# libraries as the wrong class. The loader itself stays
+# /lib/ld-linux-armhf.so.3, the interpreter every armhf program names.
+ifeq ($(BR2_PLASTRON_LIB32_WORLD),y)
+GLIBC_CONF_ENV += libc_cv_slibdir=/usr/lib32 libc_cv_rtlddir=/lib
+# And Mesa's GBM backend (dri_gbm.so), which libgbm loads from a folder
+# fixed when it is built ($libdir/gbm): the system's /usr/lib/gbm is its
+# 64-bit one
+MESA3D_PX2_CONF_OPTS += -Dgbm-backends-path=/usr/lib32/gbm
+endif

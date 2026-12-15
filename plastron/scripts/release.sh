@@ -50,13 +50,22 @@ SOURCES=$OUTPUT/legal-info/sources
 # Its output's lock before emptying it; build.sh finds it held (scripts/lock.sh)
 . /src/scripts/lock.sh
 plastron_lock "$OUTPUT"
-rm -rf "$OUTPUT"
+# And the output of its 32-bit libraries' build beside it (package/lib32),
+# which build.sh builds first, as empty
+rm -rf "$OUTPUT" "$OUTPUT-lib32"
 PLASTRON_RELEASE=1 FLAVOR=$FLAVOR PLASTRON_OUTPUT=$OUTPUT sh /src/scripts/build.sh all legal-info
+# The 32-bit libraries' packages are in the image too: their manifest,
+# licenses and sources go in its legal-info, in lib32/
+LIB32_MANIFEST=
+if [ -f "$OUTPUT-lib32/legal-info/manifest.csv" ]; then
+	cp -a "$OUTPUT-lib32/legal-info" "$OUTPUT/legal-info/lib32"
+	LIB32_MANIFEST=$OUTPUT/legal-info/lib32/manifest.csv
+fi
 
 # The package list on the card and in the repository is this build's: one
 # that no longer matches would credit what the image doesn't carry, or miss
 # what it does
-python3 /src/scripts/third-party.py "$OUTPUT/legal-info/manifest.csv" "$DEVICE" > /tmp/third-party-$DEVICE.md
+python3 /src/scripts/third-party.py "$OUTPUT/legal-info/manifest.csv" "$DEVICE" $LIB32_MANIFEST > /tmp/third-party-$DEVICE.md
 if ! cmp -s /tmp/third-party-$DEVICE.md "/src/buildroot/board/$BOARD/third-party-packages.md"; then
 	echo "release: buildroot/board/$BOARD/third-party-packages.md doesn't match this build's packages:" >&2
 	diff "/src/buildroot/board/$BOARD/third-party-packages.md" /tmp/third-party-$DEVICE.md >&2 || true

@@ -102,7 +102,10 @@ CFW_NAME="ZyperOS"
 CFW_VERSION="$(cat /mnt/SDCARD/ZyperOS/VERSION 2> /dev/null || echo Unknown)"
 DEVICE_ARCH="aarch64"
 DEVICE_HAS_AARCH64="Y"
+# 32-bit ARM programs too where the system has their loader and libraries
+# (plastron's lib32, on the RK3326 handhelds), as device_info.txt tells it
 DEVICE_HAS_ARMHF="N"
+[ ! -e /lib/ld-linux-armhf.so.3 ] || DEVICE_HAS_ARMHF="Y"
 ANALOG_STICKS=${PM_ANALOG_STICKS:-0}
 pm_device
 

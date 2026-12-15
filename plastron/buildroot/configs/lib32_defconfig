@@ -1,0 +1,88 @@
+# The 32-bit ARM (armhf) libraries of the RK3326 handhelds' systems (the GKD
+# Pixel 2's, the R36S's and the BatleXP G350's), for PortMaster's 32-bit
+# ports: the x86 games it runs through box86, an armhf program, and the
+# ports that come built for armhf only. No handheld's system and no image:
+# package/lib32 copies these libraries into the handheld's /usr/lib32 and
+# its loader to /lib/ld-linux-armhf.so.3, and scripts/build.sh builds this
+# first, into the image's output's -lib32 sibling, when the image asks for
+# them (BR2_PACKAGE_LIB32).
+#
+# The same CPU, compiler, C library and kernel headers as the 64-bit system
+# (configs/px2_defconfig), in the Cortex-A35's 32-bit state: ARMv8-A with
+# NEON, the hard-float ABI armhf programs are built for. time_t stays 32
+# bits (no BR2_TIME_BITS_64), the ABI the ports' programs and the libraries
+# they carry were built against (Debian and Ubuntu before 2024, the stock
+# systems of these handhelds).
+BR2_arm=y
+BR2_cortex_a35=y
+BR2_ARM_EABIHF=y
+BR2_ARM_FPU_NEON_FP_ARMV8=y
+BR2_TOOLCHAIN_BUILDROOT_GLIBC=y
+BR2_TOOLCHAIN_BUILDROOT_CXX=y
+BR2_GCC_VERSION_15_X=y
+BR2_KERNEL_HEADERS_6_19=y
+BR2_PLASTRON_LIB32_WORLD=y
+
+# Libraries only: no init, no shell, no BusyBox, no root file system. The
+# handheld's own system runs everything.
+BR2_INIT_NONE=y
+BR2_SYSTEM_BIN_SH_NONE=y
+# BR2_PACKAGE_BUSYBOX is not set
+# BR2_TARGET_ROOTFS_TAR is not set
+
+# The same patches as the 64-bit system's packages (board/zyperos/
+# zyperos.config): SDL2's, for the handhelds' pads, their keys without udev
+# and a panel mounted turned
+BR2_GLOBAL_PATCH_DIR="$(BR2_EXTERNAL_PX2_PATH)/board/zyperos/patches"
+
+# What the 64-bit system gives its ports (configs/px2_defconfig and
+# board/zyperos/ports.config), built the same way, so a 32-bit port finds
+# what a 64-bit one does: Mesa's Panfrost with EGL, GBM and OpenGL ES 1.1 to
+# 3.1 (box86's x86 games draw through the gl4es they carry, over this
+# OpenGL ES); SDL2 on the display (KMSDRM) with its image, mixer and font
+# libraries; ALSA, with ZyperOS's equalizer plugin for the port's sound
+# (sd/zyperos/eq-port.sh), and PulseAudio's client libraries; OpenAL,
+# Vorbis, Theora, mpg123, libmodplug and libsndfile; PNG, JPEG, WebP and
+# FreeType; zlib, bzip2, xz and zstd; libevdev and libudev-zero; GLib and
+# D-Bus's library; and curl over OpenSSL.
+BR2_PACKAGE_ALSA_LIB=y
+BR2_PACKAGE_ZYPEROS_EQ=y
+BR2_PACKAGE_LIBDRM=y
+BR2_PACKAGE_MESA3D_PX2=y
+BR2_PACKAGE_SDL2=y
+BR2_PACKAGE_SDL2_KMSDRM=y
+BR2_PACKAGE_SDL2_OPENGLES=y
+BR2_PACKAGE_SDL2_IMAGE=y
+BR2_PACKAGE_SDL2_MIXER=y
+BR2_PACKAGE_SDL2_TTF=y
+BR2_PACKAGE_LIBPULSE=y
+BR2_PACKAGE_OPENAL=y
+BR2_PACKAGE_LIBVORBIS=y
+BR2_PACKAGE_LIBTHEORA=y
+BR2_PACKAGE_MPG123=y
+BR2_PACKAGE_LIBMODPLUG=y
+BR2_PACKAGE_LIBSNDFILE=y
+BR2_PACKAGE_LIBPNG=y
+BR2_PACKAGE_JPEG=y
+BR2_PACKAGE_WEBP=y
+BR2_PACKAGE_WEBP_DEMUX=y
+BR2_PACKAGE_WEBP_MUX=y
+BR2_PACKAGE_FREETYPE=y
+BR2_PACKAGE_ZLIB=y
+BR2_PACKAGE_BZIP2=y
+BR2_PACKAGE_XZ=y
+BR2_PACKAGE_ZSTD=y
+BR2_PACKAGE_LIBEVDEV=y
+BR2_PACKAGE_LIBUDEV_ZERO=y
+BR2_PACKAGE_LIBGLIB2=y
+BR2_PACKAGE_DBUS=y
+BR2_PACKAGE_OPENSSL=y
+BR2_PACKAGE_LIBCURL=y
+BR2_PACKAGE_LIBCURL_OPENSSL=y
+# Fontconfig, which the GoldSrc and Source engines' 32-bit ports (Half-Life,
+# Left 4 Dead 2) find their fonts with; the port says where its fonts are
+# (FONTCONFIG_FILE), as the system has none
+BR2_PACKAGE_FONTCONFIG=y
+# libzip (libzip.so.5), which Risk of Rain's 32-bit port, an armhf program
+# only, loads at its start
+BR2_PACKAGE_LIBZIP=y

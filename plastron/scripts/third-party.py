@@ -3,7 +3,10 @@
 comes from, as Markdown: from Buildroot's own manifest of the image
 (legal-info/manifest.csv), so the list is the build's, not a hand-kept one.
 
-usage: third-party.py MANIFEST DEVICE   (DEVICE: a handheld's ZyperOS id)
+usage: third-party.py MANIFEST DEVICE [LIB32_MANIFEST]
+       (DEVICE: a handheld's ZyperOS id; LIB32_MANIFEST: the manifest of
+       its 32-bit libraries' build, package/lib32, whose packages are in
+       the image too, each listed as "<package> (32-bit)")
 
 The handheld's name is its flavor's NAME (buildroot/board/<board>/
 <flavor>.flavor, scripts/flavor.sh).
@@ -60,6 +63,11 @@ def main():
     manifest, device = sys.argv[1], sys.argv[2]
     with open(manifest, newline="") as f:
         rows = list(csv.DictReader(f))
+    if len(sys.argv) > 3:
+        with open(sys.argv[3], newline="") as f:
+            for r in csv.DictReader(f):
+                r["PACKAGE"] += " (32-bit)"
+                rows.append(r)
     print(f"# Packages in plastron's {device_name(device)} image")
     print()
     print("Made from Buildroot's manifest of a release build by")

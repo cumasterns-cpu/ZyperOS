@@ -55,92 +55,15 @@ one's output in `build-native/check-logs/CHECK.log`, and the whole log of any
 that failed at the end. About 46 s on an M3; one after another it was 167 s.
 Two runs at once, in two worktrees, do not meet: every check writes its own
 files and Hare's checks listen on a port the kernel picks. They share the
-computer, though: the heaviest checks (`check-i18n-shots`, `check-diatom`,
-desk mode's, Docker's) say `#@ slots: 1` in their `mk/checks` file and take
-one of `CHECK_HEAVY_SLOTS` (2) slots first, the same two for every run of
-yours on the Mac, while the rest go on; `cat ~/Library/Caches/ZyperOS/heavy-slots/*`
+computer, though: the heaviest checks (`HEAVY` in `tools/check-run.py`:
+`check-i18n-shots`, `check-diatom`, desk mode's, Docker's) each take one of
+`CHECK_HEAVY_SLOTS` (2) slots first, the same two for every run of yours on
+the Mac, while the rest go on; `cat ~/Library/Caches/ZyperOS/heavy-slots/*`
 says who holds them (`~/.cache/zyperos/heavy-slots` on Linux,
 `CHECK_HEAVY_DIR` to move them; a folder anyone else can write, or a slot
 that is a link, is refused). Five runs at once had put the load past 30 and desk mode's
-presses were lost (2026-11-20). `check-i18n-shots` shoots in a pool of
-processes, one a core, so it says `#@ slots: all` and takes every slot at
-once, or none and waits: no other heavy check runs beside it, and two runs
-that each want more than is free never hold a part each (`#@ slots: N` takes
-N the same way; `#@ slots: 1 if FLAG` is heavy only with make's FLAG, as
-Docker's are). `python3 tools/check-run.py check-i18n-shots` runs one heavy
-check under its slots too.
-
-What a check says of itself is a `#@` line in its `mk/checks` file, beside
-its `CHECKS` line: `slots`, `limit: SECONDS`, `handhelds`, and `headless: no`
-(`tools/check-run.py` says each, and stops before running anything on a line
-it cannot read).
-
-Every check has a time limit: three times the longest of its times on record,
-120 s at least, an hour for one no run has timed, or its own `#@ limit`. A
-check past its limit that has written nothing to its log for two minutes is
-a hang, and so is one past three times its limit (an hour at least) whatever
-it writes: it is stopped with everything it started (it runs in a process
-group of its own; TERM to the group and every process under it, KILL five
-seconds later), fails "timed out after N s, ... (usual M s)", keeps its log
-as far as it got, and the run goes on. Before it is stopped, what it was
-doing goes into its log: each of its processes (its state, what it waits
-in, its command), a Mac's `sample` of the stacks of the ones at the ends of
-its tree, and each Python process's stacks (it is aborted with
-`PYTHONFAULTHANDLER=1`, set for every check). A check that is only slow and still
-says its steps goes on (each runs with `PYTHONUNBUFFERED=1`, so a Python
-check's lines reach its log as it says them): one that calls the computer's `sync`, which flushes
-every disk the Mac has mounted, network shares too, took 56 s where it
-usually takes 3. The record is this user's, on
-this computer, across worktrees: the last five passing times of each check
-(`~/Library/Caches/ZyperOS/check-times.tsv`, `~/.cache/zyperos/` on Linux,
-`CHECK_TIMES_FILE` to move it), and a check's usual time is their middle.
-
-No check opens a window: `check-run.py` gives every check
-`SDL_VIDEODRIVER=dummy`, and the Makefile exports the same to a check run
-alone (`make check-NAME`), so no launcher, Diatom or other SDL program a
-check starts puts a window on the desktop; one that needs another driver
-says `#@ headless: no` (none does). That is all it changes:
-`ZYPEROS_HEADLESS`, which turns the launcher's desk mode and sounds off as
-well, and `SDL_RENDER_DRIVER` stay each check's own (named, SDL builds the
-renderer another way than desk mode's own fall back to software, and
-`check-mp4quit`'s first shot of the home came out black). A check that drives desk mode sets
-`ZYPEROS_DESK_FORCE=1` (desk mode in the dummy window, `src/device/desk.c`),
-as every desk mode check does. `tools/desk run --headless` (or
-`ZYPEROS_DESK_HEADLESS=1`) is the same for a desk run driven from a shell.
-
-    make preflight         every check usually under a minute (PREFLIGHT_UNDER=60),
-                           any no run has timed, and every check the change since
-                           PREFLIGHT_BASE (origin/main) touches, on this Mac and then
-                           in Ubuntu 24.04 in Docker (PREFLIGHT_LINUX=0 leaves it out)
-    make check-handhelds   every check that reads config/handhelds or goes over
-                           the handhelds (each says #@ handhelds)
-
-`make preflight` is the quick part of the suite, and the part a pull request
-touches: 395 of the 412 checks of 2026-12-13 are under a minute, 33 minutes
-of one core's work in all, where `make check` takes over half an hour for
-`check-i18n-shots` alone; beside them, every check that reads what the
-change since `PREFLIGHT_BASE` changed, however long it takes
-(`tools/checkdeps.py`: what each check reads, from make's own database: its
-prerequisites, what it builds, its tools and the files they name, the host
-launcher's sources for one that runs it, a rule of the Makefile that
-changed). Then the same list in Ubuntu 24.04 in Docker, as CI's Linux job
-(`tools/linux-run.py`, the merge train's image, on this tree as it is):
-GCC's `-Werror` fails what clang passes, as a format-truncation a train's
-Linux half found only at its end (2026-12-13). Both halves run and say
-their failures whichever fails. A pull request is ready for a merge train
-once `make preflight` passes on main with the pull request merged (`git
-merge origin/main` on its branch, or the train's own `--integrate-only`
-tree). The train runs the quick checks first, on the Mac and in Ubuntu
-(`make preflight PREFLIGHT_BASE=`), and stops at their failures before the
-slow checks (below). It replaces nothing: `make check` still runs every
-check. A pull request that adds a handheld, or a row of one
-in a shared file (a device line, a profile, a board's file another handheld
-shares), runs `make check-handhelds` too. Four of seven failed trains of one
-night were a new handheld that a check going over the handhelds had never
-met. `check-handheld-list` keeps that list whole: it reads each check's
-recipe, what it builds and its own files (`tools/handheld-checks.py scan`
-says what it found in each) and fails on one that goes over the handhelds and
-does not say `#@ handhelds`.
+presses were lost (2026-11-20). `python3 tools/check-run.py check-i18n-shots`
+runs one heavy check under a slot too.
 
 On CI the suite is four jobs on Ubuntu 24.04, `check 1/4` to `check 4/4`, one
 runner each (`make check` with `CHECK_SHARD=I/4`), beside `check-macos`
@@ -471,7 +394,7 @@ something once broke in a way nothing noticed:
 | `check-portkernel` | the kernel of each handheld in config/handhelds whose ZyperOS runs ports (`HAS_PORTS=1` in its `sd/<device>/device.sh`; a handheld another's image carries, a line "id image" there, by that image's folder and flavor) mounts PortMaster's runtimes, squashfs files on the card that a port mounts through a loop device: `BLK_DEV_LOOP`, `SQUASHFS` and `SQUASHFS_ZLIB` (gzip, mksquashfs's default and the Westonpack runtime's) set in so many words, the last word on each, in the config its kernel is built from, found from its plastron flavor as `tools/kernelcfg.sh` finds it for every kernel check (on the A133, `<board>_defconfig` as the Brick's kernel patches and then the board's own leave it; else the custom config its Buildroot config names with the kernel fragments over it: the Pixel 2's `linux.config`, the R36S's with its fragment); a device with ports and no config found fails; and the Brick's patches as 1.1.1-rc.11 built its kernel (without loop since the trim, and squashfs with LZ4 alone) fail on those two |
 | `check-portkeys` | the bar over a port takes the Appearance word from the device database, the zone from the card's library (one this system has, on Date & Time's list or set by its Auto, else New York; never a path) and the theme file only when the database cannot be read, against scratch databases that are missing, empty, not databases or locked (SQLite, no SDL) |
 | `check-portkeys-flow` | The actual portkeys reader and loop with fake syscalls: poll races, pending release, overflow, removal, noise, and clocks; and over a port, the power key and an empty battery (two readings 5 s apart at 2%, or three under the Pixel 2's 3.45 V empty voltage at 50%, off the charger), each one USR1 to launch.sh and never one to init; before that, "Battery almost empty" (DESIGN.md 11.78) said over any port as over your PICO-8 at the first reading at the critical 5% off the charger, once, the loop's next pass at once to put it up, before the empty battery's USR1: never on the charger, at 10% or from no reading, once however the gauge wobbles over the line, and again only after the charger came and went, one not up yet let go of on it; every battery reading passed on for the low-battery disc, the charger with it, and On-Screen Stats' vertical-blank file polled with the keys and read only when ready; over your PICO-8, the joypad's events through the chord rule to one act after the pass (none from another device, with no table, after the d-pad, for a SELECT a resync found down, or for Quick Save), and Auto Off: its time with no key one USR1, the charger holding it, a gap past IDLE_GAP_MS starting it again, the loop looking inside that gap, Never ending nothing; and the pad PICO-8 reads, every joypad event handed to it in order and no other device's, asked each pass, told of a resync and of the joypad gone, and no menu from a MENU let go after MENU+START sent the port home; MENU+L2 the launcher's lock once, then the power key drained and the keys resynced; and the real menu_show_fb, the menu's and the lock's stop and go: the port's group stopped, its frame written for the launcher (`PORT_MENU_STILL`), the launcher with `--lock` (over a port still starting too), then the frame put back, the port's queues emptied and the group going on in that order, Auto Off's POWER one USR1 to launch.sh after it, a killed launcher Continue; and the real menu_waiting, MENU and MENU's lock over a port still starting: the launcher waited for to its end even when TERM lands in that wait (launch.sh ending portkeys after the port ended under the menu), then the loading screen back and the group going on. SELECT held as the MENU Button over a port: its pill up and filling, the loop woken for its next segment, full at the hold, gone at once as MENU opens, let go early or made a chord; none under another MENU Button. |
-| `check-portlibs` | the libraries PortMaster's ports and their runtimes load from the system (plastron's `board/zyperos/ports-libs.txt`: the LOVE runtime's, Stardew Valley's OpenAL, what the Westonpack runtime takes beyond its own folder, libevdev, libbz2 and libudev among them, and Blupimania's libwebpdemux with the rest of libwebp, Dodgin Diamonds 2D's libmodplug, and what the libraries ports carry from Debian and Ubuntu load: libzstd, libpulse-simple, libsndfile, GLib and libdbus, Yatka's among them) and the commands PortMaster and their scripts run from it (`board/zyperos/ports-cmds.txt`: bash, python3, zip, pgrep, pkill, unzip...) and the Python modules they import from its Python (`board/zyperos/ports-python.txt`: PortMaster's _ctypes, _ssl and zlib, the katanazero port's _bz2...) asked for in the image of each handheld in config/handhelds whose ZyperOS runs ports (`HAS_PORTS=1` in its `sd/<device>/device.sh`: the Pixel 2, the R36S, the Brick, the Smart Pro and the G350; a handheld another's image carries, as config/handhelds says, that image's), its Buildroot config, package list and board's own list read from its image's plastron flavor as its release reads them (one that runs ports and has no flavor fails): each option set in its Buildroot config, each BusyBox applet's set in the BusyBox fragments its defconfig lists (the ports' own, `board/zyperos/ports-busybox.fragment`, last), and each package in its package list, and the Brick's fragments as on 1.1.1-rc.7 fail on pgrep and pkill; the Pixel 2's GPU libraries (`board/px2/ports-libs.txt`, Mesa's and libglvnd's in front of it, OpenGL ES 1.1 for Return to Castle Wolfenstein and libOpenGL.so.0, desktop OpenGL with no GLX for the ports that ask SDL for it, among them) held for every handheld on the Pixel 2's system (the R36S, the G350), each one built by Mesa's meson options (`package/mesa3d-px2`), Mesa built as libglvnd's vendor for libglvnd's, and Mesa as 1.1.1 built it, with no OpenGL ES 1, fails on libGLESv1_CM.so.1, Mesa with no desktop GL on libOpenGL.so.0, Mesa never libglvnd's vendor and the R36S's config with no libglvnd (1.1.2-rc.2's) on each of libglvnd's four; then plastron's `scripts/ports-libs.sh`, which its release runs over the built Pixel 2 image, over made-up roots: all there passes, one missing, a link to nothing or a command that is no program fails and names it, 1.1.0-rc.6's image without libevdev.so.2 and libbz2.so.1.0, 1.1.0's without libudev.so.1 and zip, and the Brick's 1.1.1-rc.7 without pgrep and pkill fail on those two, 1.1.1's without Python's _bz2 on it alone, naming the katanazero port, and 1.1.1-rc.11's without libwebp and libmodplug on those five, libwebpdemux.so.2 and libmodplug.so.1 among them, and 1.1.1's without what Yatka's libraries load on those eight (the Brick's, with GLib and D-Bus, on the other four), and 1.1.2-rc.1's without ICU (libicuuc, libicui18n and libicudata, for the .NET ports) on those three and with BusyBox's grep, which has neither --line-buffered nor -P, on grep alone, where GNU grep's is asked for (no image built) |
+| `check-portlibs` | the libraries PortMaster's ports and their runtimes load from the system (plastron's `board/zyperos/ports-libs.txt`: the LOVE runtime's, Stardew Valley's OpenAL, what the Westonpack runtime takes beyond its own folder, libevdev, libbz2 and libudev among them, and Blupimania's libwebpdemux with the rest of libwebp, Dodgin Diamonds 2D's libmodplug, and what the libraries ports carry from Debian and Ubuntu load: libzstd, libpulse-simple, libsndfile, GLib and libdbus, Yatka's among them) and the commands PortMaster and their scripts run from it (`board/zyperos/ports-cmds.txt`: bash, python3, zip, pgrep, pkill, unzip...) and the Python modules they import from its Python (`board/zyperos/ports-python.txt`: PortMaster's _ctypes, _ssl and zlib, the katanazero port's _bz2...) asked for in the image of each handheld in config/handhelds whose ZyperOS runs ports (`HAS_PORTS=1` in its `sd/<device>/device.sh`: the Pixel 2, the R36S, the Brick, the Smart Pro and the G350; a handheld another's image carries, as config/handhelds says, that image's), its Buildroot config, package list and board's own list read from its image's plastron flavor as its release reads them (one that runs ports and has no flavor fails): each option set in its Buildroot config, each BusyBox applet's set in the BusyBox fragments its defconfig lists (the ports' own, `board/zyperos/ports-busybox.fragment`, last), and each package in its package list, and the Brick's fragments as on 1.1.1-rc.7 fail on pgrep and pkill; the Pixel 2's GPU libraries (`board/px2/ports-libs.txt`, Mesa's and libglvnd's in front of it, OpenGL ES 1.1 for Return to Castle Wolfenstein and libOpenGL.so.0, desktop OpenGL with no GLX for the ports that ask SDL for it, among them) held for every handheld on the Pixel 2's system (the R36S, the G350), each one built by Mesa's meson options (`package/mesa3d-px2`), Mesa built as libglvnd's vendor for libglvnd's, and Mesa as 1.1.1 built it, with no OpenGL ES 1, fails on libGLESv1_CM.so.1, Mesa with no desktop GL on libOpenGL.so.0, Mesa never libglvnd's vendor and the R36S's config with no libglvnd (1.1.2-rc.2's) on each of libglvnd's four; then plastron's `scripts/ports-libs.sh`, which its release runs over the built Pixel 2 image, over made-up roots: all there passes, one missing, a link to nothing or a command that is no program fails and names it, 1.1.0-rc.6's image without libevdev.so.2 and libbz2.so.1.0, 1.1.0's without libudev.so.1 and zip, and the Brick's 1.1.1-rc.7 without pgrep and pkill fail on those two, 1.1.1's without Python's _bz2 on it alone, naming the katanazero port, and 1.1.1-rc.11's without libwebp and libmodplug on those five, libwebpdemux.so.2 and libmodplug.so.1 among them, and 1.1.1's without what Yatka's libraries load on those eight (the Brick's, with GLib and D-Bus, on the other four), and 1.1.2-rc.1's without ICU (libicuuc, libicui18n and libicudata, for the .NET ports) on those three and with BusyBox's grep, which has neither --line-buffered nor -P, on grep alone, where GNU grep's is asked for; and the 32-bit ARM libraries PortMaster's 32-bit ports load (`board/zyperos/ports-libs-armhf.txt`, plastron's lib32: SDL2, Mesa's OpenGL ES and GBM, OpenAL and the rest box86 and the armhf-only ports ask for), each option set in `configs/lib32_defconfig`, taken by the RK3326 handhelds' flavors (`board/zyperos/ports-lib32.config`) and by no A133 or A523 one, and a root with the armhf loader without the 32-bit SDL2 in /usr/lib32 fails on it (no image built) |
 | `check-portload` | the port loading screen over a white cover, a black one and a Nintendo DS game with a black one, in both themes: its words at 4.5:1 and its band at 3:1 as the screen reads them back, and neither words nor cover in Zyper's frame (builds the host launcher; skips without SDL2) |
 | `check-portout` | the port's latest output at the foot of that screen, with plastron's splash's own code (`splash/src/portout.h`): read as a terminal shows it (`\r`, `\r\n`, backspace, escapes, UTF-8, ZyperOS's own lines passed over, in the middle of a line too), shown once the screen has been up 5 s in a row, drawn over the screen's own box, cut with an ellipsis, turned as the Pixel 2's panel is; and the launcher's letters for it in English and German, both themes, on the foot under Zyper's frame, drawn once and read back the same (builds the host launcher; skips that part without SDL2). `sh tools/portout-check.sh --shots DIR` shoots the screen as a stand-in port's lines change, and at 4 s and 6 s |
 | `check-powerhold` | MENU > Power Button's rule: a press turns the handheld off on Press, a hold of one second on Hold, once per time down, a hold the charging screen took never, even one it took after the second, and the pill's segments and the waits that move them |
@@ -813,8 +736,8 @@ Makefile's `.PHONY` and `CHECKS` lists and the rows of the table above, is
 joined, both sides' names and rows kept, when the conflict is nothing but
 names or rows (`join_makefile`, `join_rows`; against the merge base, so a
 row one PR rewrote and the other left keeps the rewrite); a generated file
-(`tools/i18n.py`'s, `tools/designdef.py`'s, Diatom's copies of the launcher's
-files) is written again from the merged sources, and once more at the end for two PRs that each added a string;
+(`tools/i18n.py`'s, `tools/designdef.py`'s) is written again from the merged
+sources, and once more at the end for two PRs that each added a string;
 and where `tools/building-doc.py` writes the table of checks, it writes it
 again after the merges, joined rows in the names' order.
 Any other conflict, or a list's conflict that holds a rule or prose, or one
@@ -823,11 +746,7 @@ merged in by hand.
 
 The gate is the CI the PRs would have had, here and once for all, under a
 check slot (`/tmp/zyperos-check-1` or `-2`, as every full check takes one;
-it waits while both are taken, says who holds them every 5 minutes, and
-stops after 15, `--slot-wait MIN`; a heavy check waiting on a slot inside
-`make check` is said the same way): the fresh worktree's `make preflight` first,
-which stops the train at a quick failure and says every one of them at
-once with its log, then its `make check`, then the
+it waits while both are taken): the fresh worktree's `make check`, then the
 Linux jobs' own commands from `.github/workflows/check.yml` (check-linux's
 `make check`, whole, as no `CHECK_SHARD` is set there, and the devices job's
 `make check-device-compile`) in `ubuntu:24.04` set up by `tools/ubuntu-setup.sh`,
@@ -837,30 +756,9 @@ minutes) and kept; it is arm64 on a Mac, where CI is x86_64. `--no-docker`
 leaves the Linux half out; `CHECK_JOBS` goes to both as it is (4 in Docker
 unless set).
 
-Trains are small: `--merge` takes 4 pull requests a train at most
-(`--small N`), the rest in trains of their own after it. When a train's gate
-fails, each failed check runs again where it failed (on the Mac, or in
-Ubuntu) on main alone and on main with each pull request alone: one whose
-tree fails it, where main's does not, is its cause, said in the report and
-left out, and with `--merge` a train of the rest starts from the beginning,
-the whole gate again (`--no-bisect` leaves this out). A check main fails
-too, or one no pull request fails alone (a flake, or two together), leaves
-out nothing. `check-i18n-shots` and `check-update` are not split into parts:
-`check-i18n-shots` already shoots in a pool of one process a core, so parts
-on the same Mac take the same cores, and both halves of a train keep
-checking every language; `check-update`'s 24 minutes one night were the
-Mac's own `sync`, which it now stands in for.
-
 What it found is kept in `~/Library/Caches/ZyperOS/merge-train/` (the base,
 each head, the train's tree, each part's verdict and time), and the report's
-path is printed. Every check that fails a train is added to `failures.tsv`
-there (the check, the date, the train, where, the first FAIL line of its
-log); one that failed a train before within 14 days is said in the report
-and at the end as "SEEN BEFORE: root-fix required", with the earlier dates:
-its cause is found and fixed, never run again until it passes. Nothing runs
-a check twice. The Docker half keeps its checks' times in a record of its own
-there (`linux-times/`), for their limits, as a check in Ubuntu on the Mac's
-Docker takes longer than on the Mac. `--merge` on the same main with the same heads as a gate
+path is printed. `--merge` on the same main with the same heads as a gate
 that passed merges without running it again (`--recheck` runs it anyway),
 so the gate can run beside the test card and the merge come after.
 `--merge` refuses a draft, a PR whose head moved since the gate, or a main
@@ -945,7 +843,7 @@ So a new handheld in the two windows is:
    it; `tools/desk shot FILE window` and `simulator/simctl window-shot FILE`
    draw it to a file.
 
-Nothing in desk mode or the simulator names a handheld; `make check-simhandhelds`
+Nothing in desk mode or the simulator names a handheld; `make check-handhelds`
 fails while the Swift copy is behind the device files, and the simulator's
 `HandheldTests` hold every handheld whole. A button no handheld had before
 needs its keyboard key in `src/device/keymap.h` and the simulator's

@@ -6,10 +6,12 @@ DEVICE=g350
 NAME=BatleXP G350
 SOC=rk3326
 DEFCONFIG=g350_defconfig
-FRAGMENTS=zyperos/zyperos.config zyperos/ports.config g350/g350.config
+FRAGMENTS=zyperos/zyperos.config zyperos/ports.config zyperos/ports-lib32.config g350/g350.config
 OUTPUT=/work/output-g350
 # A release device from 1.1.2 (make release-g350): it is in config/devices, with
 # res/update/min-system-g350 and board/g350/third-party-packages.md.
 RELEASE=1
 # USB File Transfer starts dropbear for SSH over the cable, as on the Pixel 2
-IMAGE_NEEDS=usr/sbin/dropbear usr/bin/dropbearkey
+# And the 32-bit ARM loader, for PortMaster's 32-bit ports (package/lib32;
+# scripts/ports-libs.sh then checks their libraries are in /usr/lib32)
+IMAGE_NEEDS=usr/sbin/dropbear usr/bin/dropbearkey lib/ld-linux-armhf.so.3

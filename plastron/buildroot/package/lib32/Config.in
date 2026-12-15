@@ -1,0 +1,14 @@
+config BR2_PACKAGE_LIB32
+	bool "lib32"
+	depends on BR2_aarch64
+	help
+	  The 32-bit ARM (armhf) libraries in /usr/lib32 and their loader,
+	  /lib/ld-linux-armhf.so.3 (a link to its file there), for
+	  PortMaster's 32-bit ports: the x86 games it runs through box86,
+	  an armhf program, and the ports that come built for armhf
+	  only. They are built from source by
+	  a build of their own (configs/lib32_defconfig, FLAVOR=lib32),
+	  which scripts/build.sh runs first, into this output's -lib32
+	  sibling; this package copies them in. The RK3326 handhelds'
+	  CPUs run 32-bit programs (the kernel's CONFIG_COMPAT,
+	  board/px2/linux.config).

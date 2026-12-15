@@ -50,7 +50,7 @@ STAMP += -e PLASTRON_CLEAN=$(CLEAN) -e PLASTRON_DEV=$(filter 0 1,$(DEV))
 # on, and the build goes on with nothing waiting for it
 DOCKER_RUN := docker run --rm -t --init $(STAMP) -v $(CURDIR):/src:ro $(SOURCES) -v $(VOLUME):/work $(IMAGE)
 
-.PHONY: gauge-check charge-limit-check start-soc-check push all builder volume cores image base qemu sdk brick brick-fetch brick-inputs brick-kernel smartpro smartpro-kernel brick-bootloader smartpro-bootloader smartpros smartpros-fetch smartpros-inputs smartpros-kernel smartpros-bootloader brick-probe r36s r36s-kernel kernel-config kernel-config-check g350 g350-kernel bootloader shell linux-rebuild copy-out clean-output release release-pixel2 release-brick release-r36s release-g350 release-smartpros release-qemu third-party third-party-r36s third-party-g350 third-party-smartpros
+.PHONY: gauge-check charge-limit-check start-soc-check push all builder volume cores image base lib32 qemu sdk brick brick-fetch brick-inputs brick-kernel smartpro smartpro-kernel brick-bootloader smartpro-bootloader smartpros smartpros-fetch smartpros-inputs smartpros-kernel smartpros-bootloader brick-probe r36s r36s-kernel kernel-config kernel-config-check g350 g350-kernel bootloader shell linux-rebuild copy-out clean-output release release-pixel2 release-brick release-r36s release-g350 release-smartpros release-qemu third-party third-party-r36s third-party-g350 third-party-smartpros
 
 all: image
 
@@ -76,6 +76,12 @@ image: builder volume cores
 base: builder volume
 	docker run --rm -t $(STAMP) -e FLAVOR=base -v $(CURDIR):/src:ro $(SOURCES) -v $(VOLUME):/work $(IMAGE) sh /src/scripts/build.sh
 	$(MAKE) copy-out OUTPUT=output-base CARD=sdcard-base.img
+
+# The 32-bit ARM libraries alone (configs/lib32_defconfig), in output-lib32,
+# no image: the RK3326 images' builds make their own, beside their output
+# (package/lib32, scripts/build.sh)
+lib32: builder volume
+	docker run --rm -t $(STAMP) -e FLAVOR=lib32 -v $(CURDIR):/src:ro $(SOURCES) -v $(VOLUME):/work $(IMAGE) sh /src/scripts/build.sh
 
 # ZyperOS on QEMU's arm64 virt machine, standing in for the Pixel 2
 # (configs/qemu_defconfig, docs/qemu.md), in output-qemu: out/qemu/sdcard.img,
@@ -333,8 +339,9 @@ release: builder volume brick-inputs brick-kernel
 # the card in the Licenses folder; make release stops when its build no
 # longer matches the list
 third-party:
-	docker run --rm -v $(VOLUME):/work -v $(CURDIR):/src:ro $(IMAGE) python3 /src/scripts/third-party.py \
-		/work/release-output-pixel2/legal-info/manifest.csv pixel2 > buildroot/board/px2/third-party-packages.md
+	docker run --rm -v $(VOLUME):/work -v $(CURDIR):/src:ro $(IMAGE) sh -c 'l=/work/release-output-pixel2/legal-info; \
+		python3 /src/scripts/third-party.py $$l/manifest.csv pixel2 $$(ls $$l/lib32/manifest.csv 2>/dev/null)' \
+		> buildroot/board/px2/third-party-packages.md
 	docker run --rm -v $(VOLUME):/work -v $(CURDIR):/src:ro $(IMAGE) python3 /src/scripts/third-party.py \
 		/work/release-output-brick/legal-info/manifest.csv brick > buildroot/board/brick/third-party-packages.md
 
@@ -345,13 +352,15 @@ third-party-smartpro:
 
 # The R36S's, from its release build (make release-r36s), on its own
 third-party-r36s:
-	docker run --rm -v $(VOLUME):/work -v $(CURDIR):/src:ro $(IMAGE) python3 /src/scripts/third-party.py \
-		/work/release-output-r36s/legal-info/manifest.csv r36s > buildroot/board/r36s/third-party-packages.md
+	docker run --rm -v $(VOLUME):/work -v $(CURDIR):/src:ro $(IMAGE) sh -c 'l=/work/release-output-r36s/legal-info; \
+		python3 /src/scripts/third-party.py $$l/manifest.csv r36s $$(ls $$l/lib32/manifest.csv 2>/dev/null)' \
+		> buildroot/board/r36s/third-party-packages.md
 
 # The BatleXP G350's, from its release build (make release-g350), on its own
 third-party-g350:
-	docker run --rm -v $(VOLUME):/work -v $(CURDIR):/src:ro $(IMAGE) python3 /src/scripts/third-party.py \
-		/work/release-output-g350/legal-info/manifest.csv g350 > buildroot/board/g350/third-party-packages.md
+	docker run --rm -v $(VOLUME):/work -v $(CURDIR):/src:ro $(IMAGE) sh -c 'l=/work/release-output-g350/legal-info; \
+		python3 /src/scripts/third-party.py $$l/manifest.csv g350 $$(ls $$l/lib32/manifest.csv 2>/dev/null)' \
+		> buildroot/board/g350/third-party-packages.md
 
 # The TrimUI Smart Pro S's, from its release build (make release-smartpros),
 # on its own

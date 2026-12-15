@@ -32,12 +32,17 @@
 # module stops where it imports it, as the katanazero port did at its start
 # ("No module named '_bz2'", 1.1.1). ZyperOS's make check-portlibs runs this
 # over roots of its own making.
+#
+# A root with the 32-bit ARM loader (/lib/ld-linux-armhf.so.3, plastron's
+# lib32) must have every armhf library its 32-bit ports load
+# (board/zyperos/ports-libs-armhf.txt) in its /usr/lib32, the same way.
 set -u
 TARGET=${1:?usage: ports-libs.sh TARGET_DIR [BOARD_LIST]}
 BOARD_LIST=${2:-}
 LIST=${PORTS_LIBS:-$(dirname "$0")/../buildroot/board/zyperos/ports-libs.txt}
 CMDS=${PORTS_CMDS:-$(dirname "$0")/../buildroot/board/zyperos/ports-cmds.txt}
 PY=${PORTS_PYTHON:-$(dirname "$0")/../buildroot/board/zyperos/ports-python.txt}
+LIST32=${PORTS_LIBS_ARMHF:-$(dirname "$0")/../buildroot/board/zyperos/ports-libs-armhf.txt}
 [ -d "$TARGET" ] || { echo "ports-libs: no folder $TARGET" >&2; exit 2; }
 [ -f "$LIST" ] || { echo "ports-libs: no list $LIST" >&2; exit 2; }
 [ -f "$CMDS" ] || { echo "ports-libs: no list $CMDS" >&2; exit 2; }
@@ -134,5 +139,23 @@ if [ "$m" -eq 0 ]; then
 	echo "ports-libs: $PY lists no Python module" >&2
 	exit 2
 fi
+a=0
+if [ -e "$TARGET/lib/ld-linux-armhf.so.3" ]; then
+	[ -f "$LIST32" ] || { echo "ports-libs: no list $LIST32" >&2; exit 2; }
+	while read -r so pkg opt who; do
+		case $so in '' | '#'*) continue ;; esac
+		a=$((a + 1))
+		if [ ! -e "$TARGET/usr/lib32/$so" ]; then
+			echo "ports-libs: the 32-bit $so is not in the image's /usr/lib32 ($pkg, $opt in lib32_defconfig): $who" >&2
+			missing=$((missing + 1))
+		fi
+	done < "$LIST32"
+	if [ "$a" -eq 0 ]; then
+		echo "ports-libs: $LIST32 lists no library" >&2
+		exit 2
+	fi
+fi
 [ "$missing" -eq 0 ] || exit 1
-echo "ports-libs: all $n libraries the ports load, all $c commands they run and all $m Python modules they import are in the image"
+more=
+[ "$a" -eq 0 ] || more=", and all $a 32-bit libraries its 32-bit ports load"
+echo "ports-libs: all $n libraries the ports load, all $c commands they run and all $m Python modules they import are in the image$more"

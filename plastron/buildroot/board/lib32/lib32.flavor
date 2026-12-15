@@ -1,0 +1,10 @@
+# FLAVOR=lib32: the 32-bit ARM (armhf) libraries the RK3326 handhelds'
+# systems carry in /usr/lib32 for PortMaster's 32-bit ports
+# (configs/lib32_defconfig). No handheld's system, so no DEVICE; no image.
+# scripts/build.sh builds it on its own, first, into the output of an image
+# that asks for it (package/lib32), beside it: OUTPUT-lib32. Here, the
+# output of a build of it alone (make lib32).
+# scripts/flavor.sh says what each line is.
+DEFCONFIG=lib32_defconfig
+FRAGMENTS=
+OUTPUT=/work/output-lib32
