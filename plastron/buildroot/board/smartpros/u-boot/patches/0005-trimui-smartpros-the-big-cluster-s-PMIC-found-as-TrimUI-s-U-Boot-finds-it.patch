@@ -1,0 +1,110 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: plastron
+Date: Tue, 15 Dec 2026 01:00:00 -0300
+Subject: [PATCH] trimui-smartpros: the big cluster's PMIC found as TrimUI's
+ U-Boot finds it. The Smart Pro S's big cluster runs on one of three second
+ PMICs, by the board: a TCS4838 at 0x41, an SY8827G at 0x60 or an AXP1530
+ at 0x36. TrimUI's tree lists all three and gives the big cluster the
+ TCS4838; TrimUI's U-Boot finds the one fitted and updates the kernel's tree
+ (update_pmu_ext_info_to_kernel). Without that, on a board with no TCS4838
+ the kernel's TCS4838 regulator fails ("xfer failed (dev addr:0x41)"), the
+ other two cannot register theirs (one platform device name for all three),
+ the big cluster has no supply and cpufreq never starts on it. Here the
+ first that answers gives cpu@400 its regulator, the regulators TrimUI's
+ tree names for each (its reg-tcs0, reg-sy0, reg-axp1530 aliases), and the
+ others are disabled; none answering leaves the tree as it is.
+
+---
+--- a/board/sunxi/board.c
++++ b/board/sunxi/board.c
+@@ -45,6 +45,8 @@
+ #include <env_internal.h>
+ #include <linux/libfdt.h>
+ #include <fdt_support.h>
++#include <dm/uclass.h>
++#include <vsprintf.h>
+ #include <nand.h>
+ #include <net.h>
+ #include <spl.h>
+@@ -927,7 +929,71 @@
+ 		}
+ 	}
+ }
++
++#ifndef CONFIG_XPL_BUILD
++/*
++ * The TrimUI Smart Pro S's big cluster runs on a second PMIC beside the
++ * AXP717, one of three by the board: a TCS4838 at 0x41, an SY8827G at 0x60
++ * or an AXP1530 at 0x36, on the AXP717's bus. TrimUI's tree lists all three
++ * and gives the big cluster the TCS4838's DCDC0; TrimUI's U-Boot finds the
++ * one fitted and updates the kernel's tree (update_pmu_ext_info_to_kernel,
++ * with its tree's reg-tcs0, reg-sy0 and reg-axp1530 aliases, the regulators
++ * below). Likewise here: the first that answers gives the big cluster
++ * (cpu@400) its regulator and keeps its node; the others are disabled, so
++ * the kernel never tries a chip that is not there. When none answers, the
++ * tree stays as it is. /chosen's zyperos,pmu-ext names the one found.
++ */
++static const struct {
++	u8 addr;
++	const char *node, *reg, *name;
++} smartpros_pmu_ext[] = {
++	{ 0x41, "tcs@41", "tcs@41/regulators@1/dcdc0", "tcs4838" },
++	{ 0x60, "sy@60", "sy@60/regulators@2/dcdc0", "sy8827g" },
++	{ 0x36, "axp1530@36", "axp1530@36/regulators/dcdc1", "axp1530" },
++};
+ 
++static void smartpros_pmu_ext_fixup(void *blob)
++{
++	static const char bus[] = "/soc@3000000/s_twi0@7081400/";
++	struct udevice *pmic, *chip;
++	char path[96];
++	int i, found = -1, off;
++	u32 phandle;
++
++	if (fdt_node_check_compatible(blob, 0, "trimui,smart-pro-s"))
++		return;
++	if (uclass_get_device_by_driver(UCLASS_PMIC, DM_DRIVER_GET(axp_pmic), &pmic))
++		return;
++	for (i = 0; i < ARRAY_SIZE(smartpros_pmu_ext) && found < 0; i++)
++		if (!dm_i2c_probe(dev_get_parent(pmic), smartpros_pmu_ext[i].addr, 0, &chip))
++			found = i;
++	if (found < 0) {
++		printf("PMU_EXT: none answers\n");
++		return;
++	}
++	printf("PMU_EXT: %s found\n", smartpros_pmu_ext[found].name);
++	snprintf(path, sizeof(path), "%s%s", bus, smartpros_pmu_ext[found].reg);
++	off = fdt_path_offset(blob, path);
++	if (off < 0 || fdt_path_offset(blob, "/cpus/cpu@400") < 0)
++		return;
++	phandle = fdt_create_phandle(blob, off);
++	if (!phandle)
++		return;
++	for (i = 0; i < ARRAY_SIZE(smartpros_pmu_ext); i++) {
++		if (i == found)
++			continue;
++		snprintf(path, sizeof(path), "%s%s", bus, smartpros_pmu_ext[i].node);
++		off = fdt_path_offset(blob, path);
++		if (off >= 0)
++			fdt_status_disabled(blob, off);
++	}
++	fdt_setprop_u32(blob, fdt_path_offset(blob, "/cpus/cpu@400"), "cpu-supply", phandle);
++	off = fdt_path_offset(blob, "/chosen");
++	if (off >= 0)
++		fdt_setprop_string(blob, off, "zyperos,pmu-ext", smartpros_pmu_ext[found].name);
++}
++#endif
++
+ int ft_board_setup(void *blob, struct bd_info *bd)
+ {
+ 	int __maybe_unused r;
+@@ -942,6 +1008,9 @@
+ 
+ 	bluetooth_dt_fixup(blob);
+ 	board_dt_fixup(blob);
++#ifndef CONFIG_XPL_BUILD
++	smartpros_pmu_ext_fixup(blob);
++#endif
+ 
+ #ifdef CONFIG_VIDEO_DT_SIMPLEFB
+ 	r = sunxi_simplefb_setup(blob);
