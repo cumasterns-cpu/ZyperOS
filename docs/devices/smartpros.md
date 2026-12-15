@@ -44,7 +44,8 @@ people's notes, and nothing is seen on a Smart Pro S.
   driver asking the panel which of TrimUI's nine modules it is, and the LED
   controller taking every LED in one write (`/sys/class/led/frame`).
 - **The boot loader**: mainline U-Boot and Jernej Skrabec's A523 BL31, from
-  128 KiB into the card, with TrimUI's own DRAM values.
+  128 KiB into the card, with the DRAM values mainline's A523 boards boot
+  with.
 - **The launcher and Diatom**: the GKD Pixel 2's KMS, GBM and EGL path, with
   this board's parts by feature (`src/device/smartpros.c`,
   `diatom/port/smartpros.c`).
@@ -144,12 +145,22 @@ programs, unless a line says otherwise.
 ## The boot loader
 
 `make -C plastron smartpros-bootloader` builds mainline U-Boot (v2027.01-rc4)
-with TF-A's BL31 from Jernej Skrabec's `a523-v4` branch, with TrimUI's boot0
-DRAM values, into `board/smartpros/bootloader/u-boot-sunxi-with-spl.bin`,
-128 KiB into the card. It runs the card's `boot.scr`, the Brick's two-slot
-script, and leaves its own times in the kernel's device tree (`/bootstage`),
-which the start copies into the log pack. No SCP firmware: ZyperOS never
-suspends to RAM.
+with TF-A's BL31 from Jernej Skrabec's `a523-v4` branch into
+`board/smartpros/bootloader/u-boot-sunxi-with-spl.bin`, 128 KiB into the
+card. It runs the card's `boot.scr`, the Brick's two-slot script, and leaves
+its own times in the kernel's device tree (`/bootstage`), which the start
+copies into the log pack. No SCP firmware: ZyperOS never suspends to RAM.
+
+Its DRAM values are the ones mainline's own A523 boards have (the Radxa
+Cubie A5E's and the Avaota A1's, LPDDR4 at 1200 MHz), not the ones in
+TrimUI's boot0 header. With boot0's (its TPR6, TPR10, TPR11 and TPR12),
+mainline's A523 driver fails the board's DRAM test ("DRAM test failure",
+0 MiB) and SPL stops there, before anything lights: 1.1.2-rc.2's card left a
+Smart Pro S dark, as if it had not turned on. With these, a TG5050's serial
+console shows SPL finding its 1 GiB and the boot going on to Linux
+(github.com/MidG971/trimui_smart_pro_s, `uboot/DRAM-PARAMS.md`).
+`make check-smartpros-boot` holds the defconfig and the committed SPL to
+them, and reads a built image's boot area with `SMARTPROS_IMG=<image>`.
 
 ## The kernel
 
