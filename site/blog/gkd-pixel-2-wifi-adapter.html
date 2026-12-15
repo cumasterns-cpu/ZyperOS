@@ -4,7 +4,7 @@ summary: The Pixel 2 has no Wi-Fi. A USB adapter with a Realtek, MediaTek or Ral
 crumb: Wi-Fi adapter
 topic: guide
 published: 2026-11-07
-updated: 2026-12-11
+updated: 2026-12-14
 image: hotspot
 image_alt: Wi-Fi File Transfer as the handheld's own network: a QR code, the network's name, its password and the PIN
 related: add-games-gkd-pixel-2, box-art-gkd-pixel-2, retroachievements-gkd-pixel-2
@@ -29,7 +29,7 @@ weight: 25
   <thead><tr><th scope="col">Driver</th><th scope="col">Chips</th><th scope="col">On ZyperOS</th></tr></thead>
   <tbody>
     <tr><th scope="row">Realtek's own 8188eu</th><td>RTL8188EU and RTL8188EUS, such as the TL-WN725N v2 and v3</td><td>[yes: Tested with the TL-WN725N] Joins networks, and can be the handheld's own network</td></tr>
-    <tr><th scope="row">The kernel's rtl8xxxu</th><td>Other Realtek 802.11n chips it drives, such as the RTL8188FU, RTL8192EU, RTL8723BU (<code>0bda:b720</code>), RTL8188GU (<code>0bda:b711</code>) and RTL8188CUS / RTL8192CU (<code>0bda:8176</code>)</td><td>[unk: Not tested yet] Its driver and the chip's firmware are in ZyperOS. The RTL8188GU and RTL8188CUS did not work on 1.1.2-rc.1: the first had no firmware file and the second no driver built for its id. Both are fixed from 1.1.2-rc.2</td></tr>
+    <tr><th scope="row">The kernel's rtl8xxxu</th><td>Other Realtek 802.11n chips it drives, such as the RTL8188FU, RTL8192EU, RTL8723BU (<code>0bda:b720</code>), RTL8188GU (<code>0bda:b711</code>) and RTL8188CUS / RTL8192CU (<code>0bda:8176</code>)</td><td>[unk: Not tested yet] Its driver and the chip's firmware are in ZyperOS. The RTL8188GU and RTL8188CUS did not work on 1.1.2-rc.1: the first had no firmware file and the second no driver built for its id. Both are fixed from 1.1.2-rc.2. The RTL8723BU joined Wi-Fi on an R36S-V12, which runs the Pixel 2's kernel and drivers, on 1.1.2-rc.2</td></tr>
     <tr><th scope="row">The kernel's rtw88 (8822BU)</th><td>RTL8822BU / RTL8812BU USB, such as Edimax EW-7822ULC (<code>7392:b822</code>) and many AC1200 dongles</td><td>[yes: Joins networks] Joins networks; hotspot uses the same hostapd path as 8188eu (try it; say if it fails)</td></tr>
     <tr><th scope="row">The kernel's rtw88 (8821CU)</th><td>RTL8821CU / RTL8811CU USB, such as many AC600 dongles. Some first show up as a CD drive with a Windows driver on it (<code>0bda:1a2b</code>); ZyperOS switches those to Wi-Fi with usb_modeswitch</td><td>[unk: Not tested on this build yet] Its driver and the chip's firmware are in ZyperOS, with the rtw88 patches that keep this chip powered: before them it dropped off USB at rtw88's power cycles on an R36S. The adapter stays powered while it is plugged in</td></tr>
     <tr><th scope="row">The kernel's rtw88 (8821AU, 8812AU, 8814AU)</th><td>RTL8821AU / RTL8811AU USB (AC600, such as <code>0bda:0811</code> and <code>2357:011e</code>), RTL8812AU (AC1200, such as <code>0bda:8812</code> and <code>2357:0101</code>) and RTL8814AU (AC1900, <code>0bda:8813</code>)</td><td>[unk: Not tested yet] Its driver and the chip's firmware are in ZyperOS</td></tr>
