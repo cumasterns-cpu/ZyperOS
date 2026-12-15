@@ -123,4 +123,10 @@ for dts in "$BOARD"/dts/sun55iw3p1-trimui-*.dts; do
 		"$OUT/$id.dts.tmp"
 done
 [ -f "$IMAGES/$DEV.dtb" ] || { echo "build-smartpros-kernel: no $DEV.dtb (board/$DEV/dts/sun55iw3p1-trimui-$DEV.dts)" >&2; exit 1; }
+# The Smart Pro S's motor: its power, PH12, the vibrator's supply and
+# nothing else's, in the tree just built (make check-smartpros-motor holds
+# the source)
+if [ "$DEV" = smartpros ]; then
+	python3 -I /src/scripts/smartpros-motor-check.py --dtb "$IMAGES/$DEV.dtb" --dtc "$OUT/scripts/dtc/dtc"
+fi
 strings "$IMAGES/Image" | grep -m1 "^Linux version"
