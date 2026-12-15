@@ -544,7 +544,11 @@ static bool pack_logs(char *path, size_t pn, char *name, size_t nn)
 {
 	wifi_net   nets[WIFI_MAX_NETS];
 	bt_device  bt[BT_MAX];
-	const char *secrets[WIFI_MAX_NETS + BT_MAX + 5];
+	const char *secrets[WIFI_MAX_NETS + BT_MAX + 5 + 2 * SYNCD_DEVICES];
+	_Static_assert(WIFI_MAX_NETS + BT_MAX + 5 + 2 * SYNCD_DEVICES <= LOGPACK_SECRETS_MAX,
+	               "every name handed to the pack is masked (logpack.h)");
+	syncd_device sd[SYNCD_DEVICES];
+	int         nsd;
 	char       now_ssid[WIFI_SSID_MAX] = "", ip[64], logs[CFG_STR * 2], update[CFG_STR * 2], ports[CFG_STR * 2] = "";
 	char       folder[64], about[8192 + HWREPORT_KIT_ROOM], err[128], stamp[32], sysver[64] = "-",
 	           hw[3072 + HWREPORT_KIT_ROOM];
@@ -568,6 +572,13 @@ static bool pack_logs(char *path, size_t pn, char *name, size_t nn)
 	/* The SteamGridDB key never goes into a log (src/sgdb.h); masked all the
 	 * same, so a line nobody meant to write cannot carry it out. */
 	if (sgdb_secret()) secrets[n++] = sgdb_secret();
+	/* Sync's devices, by name and ID: Syncthing's own log goes in too
+	 * (logpack.h), and names them */
+	nsd = syncd_devices(sd, SYNCD_DEVICES);
+	for (i = 0; i < nsd; i++) {
+		if (sd[i].name[0]) secrets[n++] = sd[i].name;
+		if (sd[i].id[0]) secrets[n++] = sd[i].id;
+	}
 
 	localtime_r(&t, &tm);
 	strftime(stamp, sizeof stamp, "%Y-%m-%d %H:%M", &tm);
