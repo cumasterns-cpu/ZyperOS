@@ -122,6 +122,7 @@
       "v3pa",
       "g80p8",
       "g80p9",
+      "eep1",
       "k36p1",
       "k36p4",
       "ultrav1",
@@ -351,6 +352,16 @@
         "group": "clone",
         "panel": null,
         "clone": "g80p9",
+        "tested": false,
+        "handheld": null,
+        "parts": null
+      },
+      {
+        "id": "eep1",
+        "name": "R36S-V12 EE clone · Panel 1",
+        "group": "clone",
+        "panel": null,
+        "clone": "eep1",
         "tested": false,
         "handheld": null,
         "parts": null

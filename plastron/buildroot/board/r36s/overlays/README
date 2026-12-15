@@ -90,8 +90,12 @@ The trees of G80C-MB V1.1-20250319 and G80CA-MB V1.2-20250423 (Panel 8 and
 
 Two more handhelds run on the same clone board, from their own stock trees
 (their vendors', rk3326-evb-lp3-v12-linux.dtb on their stock cards, read as
-data, by board and folder):
+data, by board and folder), and one more R36S clone on the K36's board (its
+stock card's rf3536k3ka.dtb, the same way):
 
+  clone-eep1     the R36S-V12 EE clone, Panel 1: R36S EE-Clone, Stock (P1)
+                 [E93995] (2025), its board printed R36S-V12 2023-08-18;
+                 Stock (P1) [Indian] gives the same overlay
   clone-k36p1    the K36, Panel 1: K36, Stock (Panel1); its Stock
                  (Panel1 V2) and Stock (Panel1 2TF) give the same overlay
   clone-k36p4    the K36, Panel 4: K36, Stock (Panel4)
@@ -102,15 +106,24 @@ data, by board and folder):
 Their joypads are their vendors' drivers' (play_joystick, micro,gamepad):
 the trees name the sticks' lines and the buttons' lines, but not the
 sticks' channels or which way each turns, which those drivers hold. Those
-come from lcdyk0517/arkos4clone's own trees for the two handhelds (MIT),
+come from lcdyk0517/arkos4clone's own trees for them (MIT),
 commit de38c910be11d9de9e287db0e80eecab5523ca24, boot/dArkOS/consoles/:
 
   k36/rk3326-k36-linux.dtb              channels 2 3 1 0, both sticks turned
   r36ultra/rk3326-r36ultra-linux.dtb    channels 2 3 1 0, the left turned
+  clone type1 panel1/rk3326-r36s-type1-panel1-linux.dtb
+                                        channels 2 3 1 0, the left turned
 
 whose sticks' lines are the stock trees' (r36s-panel.py refuses them
 otherwise). A K36 on 1.1.2-rc.1, its left stick turned alone, ran its right
-stick the wrong way.
+stick the wrong way. The K36's board comes both ways: arkos4clone has a
+tree for the R36S clone on it with the left stick turned alone ("clone
+type1 panel1") and one with all four turned ("clone type1 panel1 invert",
+as its K36 tree), the same lines and channels, and nothing on the board
+tells them apart. An R36S-V12 clone that ran clone-k36p1 on 1.1.2-rc.2 ran
+its right stick the wrong way on both axes; the same unit, its left stick
+turned alone, ran it right on 1.1.2-rc.1. So clone-eep1 turns the left
+alone, and the owner picks the one whose right stick runs right.
 
 Each board's sound card is where its stock kernel plays the speaker (the
 clone tree's dts says why): the card with the amplifier fed from the
@@ -133,8 +146,9 @@ names a board its tree does not; --sticks for a vendor's tree):
         plastron/buildroot/board/r36s/overlays/clone-ID.dtbo [NAME] [--sticks TREE]
 
 and all of them, compared with the ones here, from a copy of dArkOSen-R36S's
-boot/dtb/clone/, and of the K36's and the R36 Ultra's stock trees (in the
-folders above) with arkos4clone's boot/dArkOS/consoles/:
+boot/dtb/clone/, and of the K36's, the R36 Ultra's and the R36S-V12 EE
+clone's stock trees (in the folders above) with arkos4clone's
+boot/dArkOS/consoles/:
 
     python3 plastron/scripts/r36s-clone-check.py --stock DIR
     python3 plastron/scripts/r36s-clone-check.py --vendor DIR --sticks DIR
