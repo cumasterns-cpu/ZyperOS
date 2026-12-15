@@ -13,7 +13,12 @@
  * itself - PortMaster.sh and its folder, the runtimes and libraries every
  * port runs on - is no port's, and is never one's to delete.
  *
- * No SDL: tools/gamedel-check.c and tools/storage-check.c link it. */
+ * A port can be on the second card too (src/card2lib.h): every folder and
+ * file here is read through src/card2io.h, so one there is never read
+ * through a link or waited on as a FIFO.
+ *
+ * No SDL: tools/gamedel-check.c and tools/storage-check.c link it, with
+ * src/card2io.c. */
 
 #include <stdbool.h>
 #include <stddef.h>

@@ -11,4 +11,6 @@ CHECKS += check-card2-walk
 #| second card's own shelf) the home goes there as its games join, unless the player moved first; a
 #| power-off in a game the second card alone has: back into it once its games join, the record kept
 #| with no card in and cleared when the card has it not;
-#| another card's Not Now; as the Pixel 2, nothing of it
+#| another card's Not Now; a card with a port beside its folder and PortMaster's script another
+#| system left: the port on the Ports shelf and the script not, Delete Game on it asking (its
+#| folders found on its own card), A starting its script there; as the Pixel 2, nothing of it

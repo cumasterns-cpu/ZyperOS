@@ -181,13 +181,14 @@ bool game_delete(app *a, int owner, const game_entry *g, char *said, size_t n)
 	}
 	/* A port says why it stays before anything is asked: PortMaster, which
 	 * every port runs on, and a port nothing names its folders for
-	 * (src/portinfo.h) */
+	 * (src/portinfo.h). Its folders are on its own card: the second
+	 * card's Ports folder for a port there (src/card2_shelf.h) */
 	if (port) {
-		char dir[CFG_STR * 2], (*f)[PI_NAME] = malloc(PI_ITEMS * sizeof *f);
+		char dir[LIB_PATH * 2], (*f)[PI_NAME] = malloc(PI_ITEMS * sizeof *f);
 		pi_port *ports = malloc(PI_MAX * sizeof *ports);
 		int np, nf = 0;
 
-		snprintf(dir, sizeof dir, "%s/%s", P_ROMS, s->folder);
+		snprintf(dir, sizeof dir, "%s/%s", game_roms_root(s, g), game_folder(s, g));
 		if (pi_runtime(g->file)) {
 			snprintf(said, n, "%s", T(S_GAMEMENU_DELETE_RUNTIME));
 		} else if (f && ports) {

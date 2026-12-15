@@ -11519,8 +11519,22 @@ or `Roms` folder in any case, else its top (ArkOS's second card); each
 system's folder there by the shelves' own rule (src/folderpick.h), ZyperOS's
 while it has games, else the EmulationStation folder with the most
 (ROCKNIX's `gba`). Nothing is moved or renamed. A system with games on the
-second card alone has its shelf on the home. Ports, MP4 and Downloads stay
-the system card's.
+second card alone has its shelf on the home. MP4 and Downloads stay the
+system card's.
+
+**Its ports** join the Ports shelf as its other games do: the scripts at
+the top of its Ports folder (`ports`, `Ports` or `ROMS/Ports`), each
+started from its own card. PortMaster and the runtimes every port runs on
+stay the system card's, so PortMaster's own script on the second card (one
+another system left) is never listed. A port finds its folder beside its
+script: PortMaster's control.txt takes `$directory`, which a port's script
+names its folder by (`GAMEDIR="/$directory/ports/<folder>"`), from the
+script's own path, the second card's games root for a port there and
+`roms` (the system card's) for every other, as PortMaster's own control.txt
+does on a system with ports on two cards; `$controlfolder` is the system
+card's PortMaster for both (res/portmaster/control.txt). Delete Game and
+Storage read a port's port.json and script on its own card, never through
+a link or a FIFO there.
 
 **The same game on both cards** (the same system, the same launch path under
 each card's folder, in any case) shows once: the system card's copy, which is
