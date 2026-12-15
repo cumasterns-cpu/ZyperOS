@@ -1206,6 +1206,11 @@ static bool channel_applies(void)
  * release as new or newer, or a list that cannot be read (said in the log;
  * Test never offers less than Stable). The list only picks an address: what
  * is found there is checked as every list is. Once a run. */
+/* Why the Test channel's list was not read this run, empty when it was (or
+ * on Stable): the latest stable release is then all the look knows, and
+ * that it is no newer says nothing of the candidates (do_check) */
+static char g_pick_err[300];
+
 static void channel_pick(void)
 {
 	static bool done;
@@ -1219,11 +1224,13 @@ static void channel_pick(void)
 	snprintf(asset, sizeof asset, "ZyperOS-%s-update.txt", C.device);
 	if (!fetch_text_as(C.releases, "application/vnd.github+json", &b, err, sizeof err)) {
 		logf_("test channel: cannot read the release list (%s): the latest stable release only", err);
+		snprintf(g_pick_err, sizeof g_pick_err, "cannot read the release list (%s)", err);
 		return;
 	}
 	if (!up_releases_pick(b.p, b.n, asset, &pk, err, sizeof err)) {
 		free(b.p);
 		logf_("test channel: %s: the latest stable release only", err);
+		snprintf(g_pick_err, sizeof g_pick_err, "%s", err);
 		return;
 	}
 	free(b.p);
@@ -1412,6 +1419,20 @@ static int do_check(up_manifest *m, bool keep)
 	S.size = m->total;
 	if (up_version_cmp(m->version, S.installed) <= 0) {
 		free(b.p);
+		/* On Test with no release list read (a name that did not resolve
+		 * yet, GitHub's hourly limit), the stable release being no newer
+		 * is no answer: a candidate may be out. Said as a look that
+		 * failed, so the page offers Try Again, never "up to date" */
+		if (g_pick_err[0]) {
+			char v[sizeof S.version];
+
+			snprintf(v, sizeof v, "%s", m->version);
+			up_manifest_free(m);
+			S.version[0] = 0;
+			S.size = 0;
+			say("error", "the Test channel's %s, and %s is not newer", g_pick_err, v);
+			return 2;
+		}
 		say("uptodate", "%s is the newest release", m->version);
 		return 1;
 	}

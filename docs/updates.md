@@ -231,8 +231,12 @@ download it starts (`--channel stable|test`).
   60 an hour for an address without a token (the launcher looks at most
   once in 5 minutes by itself).
 - No list (no network to the API, the hourly limit, an answer cut short):
-  Test offers the latest stable release, and the log says why. Test never
-  offers less than Stable.
+  Test offers the latest stable release when it is newer than the one
+  installed, and the log says why. Test never offers less than Stable. With
+  no list and no newer stable release the look failed (`error`, the reason
+  in the status), never `uptodate`: a candidate may be out, and the page
+  offers Try Again. A 403 from the API (its hourly limit) once made the
+  first looks say "up to date" while a candidate was out.
 - The version compare takes a suffix's numbers as numbers (semver's rule):
   `1.1.1-rc.10` is after `1.1.1-rc.9`, before `1.1.1`.
 - **Back to Stable** steps nothing back. On a candidate newer than the newest

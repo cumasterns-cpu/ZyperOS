@@ -1108,6 +1108,24 @@ printf '[{"tag_name": "v0.3.0-rc.10", "draft": false, "prerelease": true, "asset
 newcard
 run check --channel test --source "$GHSRC" --releases "file://$T/cut.json"
 expect "test channel: a list cut short is no list" "$?:$(state):$(field version)" "0:available:0.2.0"
+# ...and with the stable release no newer than the one installed, no list is
+# no answer: a candidate may be out. The look failed (Try Again on the
+# page), never "up to date" (a tester's first looks on Test said so while a
+# candidate was out, a 403 from the API in one's log, and only a later look
+# offered it). Stable says up to date there, as before.
+newcard
+echo 0.2.0 > "$CARD/ZyperOS/VERSION"
+run check --channel test --source "$GHSRC" --releases "file://$T/no-such-list.json"
+expect "test channel: no release list, the stable release not newer: the look failed" "$?:$(state):$(field version)" "2:error:"
+grep -q 'release list' "$CARD/.userdata/pixel2/update/status" && ok "  ...the status says why" || bad "  ...the status does not say why"
+newcard
+echo 0.2.0 > "$CARD/ZyperOS/VERSION"
+run check --channel test --source "$GHSRC" --releases "file://$T/cut.json"
+expect "test channel: a list cut short, the stable release not newer: the look failed" "$?:$(state)" "2:error"
+newcard
+echo 0.2.0 > "$CARD/ZyperOS/VERSION"
+run check --source "$GHSRC" --releases "file://$T/no-such-list.json"
+expect "stable channel: the same card is up to date (no list read)" "$?:$(state):$(field version)" "1:uptodate:0.2.0"
 # Over the cable the computer's files are what there is, on either channel
 newcard
 mkdir -p "$CABLE"
