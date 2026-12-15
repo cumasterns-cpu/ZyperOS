@@ -106,7 +106,152 @@ listen() {
 	done
 }
 
+# The start's attempts, each with a backup where we are not sure: one
+# "try: THING: ATTEMPT -> RESULT" line each, then "use: THING: WHAT" for
+# what is in use after it, at hw.txt's head and in the kernel's log. They
+# run beside the start and never hold it up. Sound, rumble and Wi-Fi only on
+# the card's first start, while ZyperOS copies itself onto the card for a
+# minute before its first frame: nothing of ZyperOS's uses the sound card or
+# Wi-Fi yet, and no player can turn Wi-Fi on. No names, addresses or
+# networks: the log is shared.
+said() {
+	echo "$*" >> $W/tries
+	echo "zylog: $*" > /dev/kmsg 2> /dev/null
+}
+
+# A pad half is silent when sppad's last word on it was that it sent nothing
+pad_silent() {
+	awk -v h="the $1 half" 'index($0, h) && /sent nothing/ {s = 1} index($0, h) && /speaks again/ {s = 0} END {exit !s}' /tmp/sppad.log 2> /dev/null
+}
+
+silent_halves() {
+	q=
+	pad_silent left && q="left"
+	pad_silent right && q="$q right"
+	echo $q
+}
+
+wifi_load() {
+	for m in cfg80211 aic8800_bsp aic8800_fdrv $1; do
+		grep -q "^$m " /proc/modules && continue
+		a=
+		[ $m = aic8800_bsp ] && a=aic_fw_path=/lib/firmware/aic8800d80
+		timeout 20 insmod /usr/lib/smartpros/$m.ko $a 2>> $W/wifi.err || return 1
+	done
+	i=0
+	while [ $i -lt 50 ] && [ ! -d /sys/class/net/wlan0 ]; do
+		sleep 0.1
+		i=$(( i + 1 ))
+	done
+	[ -d /sys/class/net/wlan0 ]
+}
+
+wifi_off() {
+	[ -f $W/wpa.pid ] && kill $(cat $W/wpa.pid) 2> /dev/null
+	sleep 1
+	timeout 20 /etc/init.d/wpa_supplicant stop > /dev/null 2>&1
+	grep -q "^aic8800_btlpm " /proc/modules && timeout 10 rmmod aic8800_btlpm 2> /dev/null
+	rm -rf $W/wpa.pid $W/wpa.conf $W/wpactl $W/wifi.err
+}
+
+wifi_try() {
+	if [ -d /sys/class/net/wlan0 ] || pidof wpa_supplicant > /dev/null; then
+		said "try: Wi-Fi: none -> left alone, ZyperOS has it on"
+		return
+	fi
+	if wifi_load; then
+		said "try: Wi-Fi: ZyperOS's way (cfg80211, aic8800_bsp, aic8800_fdrv) -> the radio is up"
+	else
+		said "try: Wi-Fi: ZyperOS's way (cfg80211, aic8800_bsp, aic8800_fdrv) -> no radio ($(tail -1 $W/wifi.err 2> /dev/null))"
+		wifi_off
+		if wifi_load aic8800_btlpm; then
+			said "try: Wi-Fi: TrimUI's set (and aic8800_btlpm) -> the radio is up"
+		else
+			said "try: Wi-Fi: TrimUI's set (and aic8800_btlpm) -> no radio ($(tail -1 $W/wifi.err 2> /dev/null))"
+		fi
+	fi
+	if [ -d /sys/class/net/wlan0 ]; then
+		ifconfig wlan0 up 2> /dev/null
+		printf 'ctrl_interface=%s/wpactl\n' $W > $W/wpa.conf
+		timeout 10 wpa_supplicant -B -i wlan0 -D nl80211 -c $W/wpa.conf -P $W/wpa.pid > /dev/null 2>&1
+		sleep 1
+		timeout 5 wpa_cli -p $W/wpactl -i wlan0 scan > /dev/null 2>&1
+		sleep 8
+		n=$(timeout 5 wpa_cli -p $W/wpactl -i wlan0 scan_results 2> /dev/null | tail -n +2 | grep -c .)
+		said "try: Wi-Fi: one scan, no join -> $n networks seen"
+	fi
+	wifi_off
+	said "use: Wi-Fi: off again, as ZyperOS leaves it ($(grep -c '^aic8800' /proc/modules) of its modules loaded)"
+}
+
+tries() {
+	first=
+	[ "$(cat $W/run)" = 1 ] && first=1
+	# The big cluster's PMIC, as U-Boot found it (its patch 0006)
+	pe=$(tr -d '\0' < /proc/device-tree/chosen/zyperos,pmu-ext 2> /dev/null)
+	said "try: CPU second PMIC: U-Boot asks 0x41 (TCS4838), 0x60 (SY8827G), 0x36 (AXP1530) in turn -> ${pe:-none answered}"
+	for r in /sys/class/regulator/*; do
+		[ "$(cat $r/name 2> /dev/null)" = axp2202-dcdc4 ] &&
+			said "try: DCDC4: kept on at the start's voltage, never changed -> $(cat $r/state) at $(cat $r/microvolts) uV"
+	done
+	v=$(devmem 0x2000388 32 2> /dev/null)
+	[ -n "$v" ] && said "try: bank K's I/O (the pads, the LEDs) -> found $([ $(( v >> 10 & 1 )) = 1 ] && echo 1.8 || echo 3.3) V"
+	# Sound and rumble once the codec is set (sysinit step 6), on the first start
+	if [ -n "$first" ]; then
+		i=0
+		while [ $i -lt 40 ] && ! grep -q "^[0-9.]* done 6:" $W/steps 2> /dev/null; do
+			sleep 0.5
+			i=$(( i + 1 ))
+		done
+		said "try: sound: a 0.4 s 880 Hz tone, quiet, on the speaker -> $(timeout 5 /usr/lib/zyperos/zytest tone 2>&1 | head -1)"
+		said "try: rumble: one 0.3 s buzz -> $(timeout 5 /usr/lib/zyperos/zytest buzz 2>&1 | head -1)"
+	fi
+	# The pads: the regulators first; for a half that sends nothing, the
+	# side board's 5 V enable (PK15) high, as TrimUI's runtrimui.sh has it
+	# (commented) and the mainline port drives it; back as it was if no half
+	# speaks then
+	i=0
+	while [ $i -lt 30 ] && [ ! -s /tmp/sppad.log ]; do
+		sleep 1
+		i=$(( i + 1 ))
+	done
+	sleep 8
+	q=$(silent_halves)
+	if [ -z "$q" ]; then
+		said "try: pads: power from the regulators (PK12, PK16) -> both halves speak"
+		said "use: pads: the regulators"
+	else
+		said "try: pads: power from the regulators (PK12, PK16) -> silent: $q"
+		if [ ! -e /sys/class/gpio/gpio335 ] && echo 335 > /sys/class/gpio/export 2> /dev/null &&
+			echo high > /sys/class/gpio/gpio335/direction 2> /dev/null; then
+			sleep 6
+			q2=$(silent_halves)
+			if [ "$q2" != "$q" ]; then
+				said "try: pads: PK15 high -> silent now: ${q2:-none}"
+				said "use: pads: the regulators and PK15 high"
+			else
+				echo in > /sys/class/gpio/gpio335/direction 2> /dev/null
+				echo 335 > /sys/class/gpio/unexport 2> /dev/null
+				said "try: pads: PK15 high -> still silent: $q2; PK15 back to an input"
+				said "use: pads: the regulators (silent: $q2)"
+			fi
+		else
+			said "try: pads: PK15 high -> could not take PK15"
+			said "use: pads: the regulators (silent: $q)"
+		fi
+	fi
+	[ -n "$first" ] && wifi_try
+	said "try: LEDs: the gauge shows the battery on them -> gauge $(pidof gauge > /dev/null && echo runs || echo does not run)"
+	for p in /sys/devices/system/cpu/cpufreq/policy*; do
+		[ -d "$p" ] || continue
+		said "use: cpufreq: CPUs $(cat $p/affected_cpus): $(cat $p/scaling_cur_freq) kHz now, up to $(cat $p/scaling_max_freq) kHz, $(wc -w < $p/scaling_available_frequencies) steps"
+	done
+	[ -d /sys/devices/system/cpu/cpufreq/policy0 ] || said "use: cpufreq: none"
+}
+
 hw() {
+	echo "== the start's attempts (try: what was tried -> what came of it; use: what is in use now)"
+	cat $W/tries 2> /dev/null
 	echo "== uptime"; cat /proc/uptime
 	grep -q ' /sys/kernel/debug ' /proc/mounts || mount -t debugfs debugfs /sys/kernel/debug 2> /dev/null
 	echo "== drivers bound (platform)"
@@ -164,6 +309,7 @@ begin() {
 	run > $W/run.new && mv $W/run.new $W/run
 	yes '' 2> /dev/null | head -c 262144 > $W/nl
 	say "begin: set $(cat $W/run) on $DEV"
+	tries < /dev/null > /dev/null 2>&1 &
 	(
 		i=0
 		while [ $i -lt 120 ]; do
