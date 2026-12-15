@@ -54,10 +54,12 @@ BR2_PACKAGE_HOST_GENIMAGE=y
 BR2_PACKAGE_HOST_MTOOLS=y
 
 # The display: the Pixel 2's Mesa and SDL2 on KMS, with Mesa's software
-# renderer for virtio-gpu, which has no 3D under QEMU on a Mac
+# renderer for virtio-gpu, which has no 3D under QEMU on a Mac, and libglvnd
+# in front of it, as on the Pixel 2
 BR2_PACKAGE_LIBDRM=y
 BR2_PACKAGE_MESA3D_PX2=y
 BR2_PACKAGE_MESA3D_PX2_LLVMPIPE=y
+BR2_PACKAGE_LIBGLVND=y
 BR2_PACKAGE_SDL2=y
 BR2_PACKAGE_SDL2_KMSDRM=y
 BR2_PACKAGE_SDL2_OPENGLES=y

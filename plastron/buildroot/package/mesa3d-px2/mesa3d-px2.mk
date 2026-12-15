@@ -10,7 +10,8 @@ MESA3D_PX2_SITE = https://archive.mesa3d.org
 MESA3D_PX2_LICENSE = MIT, SGI, Khronos
 MESA3D_PX2_LICENSE_FILES = docs/license.rst
 MESA3D_PX2_INSTALL_STAGING = YES
-MESA3D_PX2_PROVIDES = libegl libgles libgbm
+# EGL and OpenGL ES are libglvnd's where it is in the image (below)
+MESA3D_PX2_PROVIDES = libgbm $(if $(BR2_PACKAGE_LIBGLVND),,libegl libgles)
 
 # host-mesa3d-px2: Panfrost's own GPU programs (libpan: blits, clears,
 # indirect draws), written in OpenCL C, are compiled while Mesa builds, by
@@ -54,7 +55,6 @@ MESA3D_PX2_CONF_OPTS = \
 	-Dgles2=enabled \
 	-Dopengl=true \
 	-Dglx=disabled \
-	-Dglvnd=disabled \
 	-Dshader-cache=enabled \
 	-Dxmlconfig=disabled \
 	-Dexpat=enabled \
@@ -75,6 +75,25 @@ MESA3D_PX2_CONF_OPTS = \
 	-Dtools= \
 	-Dbuild-tests=false \
 	-Dhtml-docs=disabled
+
+# Desktop OpenGL needs a library a program can load: SDL, asked for an OpenGL
+# context, loads libGL.so.1 or else libOpenGL.so.0 (its SDL_egl.c), and
+# Mesa builds neither with no GLX: its libGL is GLX's. libglvnd's
+# libOpenGL.so.0 is desktop GL with no GLX, and libglvnd's libEGL, libGLES*
+# and libOpenGL send each call to the vendor whose EGL made the context
+# current: Mesa's, as libEGL_mesa.so.0 and its 50_mesa.json in
+# /usr/share/glvnd/egl_vendor.d. Without libOpenGL, SDL2's KMSDRM window
+# fell back to an OpenGL ES 2.0 context, and a port that had asked for
+# desktop GL got ES. As Buildroot's own mesa3d does with libglvnd: Mesa
+# then builds no libGLES* and no GL headers of its own, libglvnd's
+# libGLESv1_CM and libGLESv2 standing in for them, and libglvnd's libGL.so.1
+# would need GLX, so X11 (BR2_PACKAGE_LIBGLVND_DISPATCH_GL).
+ifeq ($(BR2_PACKAGE_LIBGLVND),y)
+MESA3D_PX2_DEPENDENCIES += libglvnd
+MESA3D_PX2_CONF_OPTS += -Dglvnd=enabled
+else
+MESA3D_PX2_CONF_OPTS += -Dglvnd=disabled
+endif
 
 # LLVM only for llvmpipe, as Buildroot's own mesa3d takes it; otherwise
 # turned off, so meson never goes looking for an llvm-config

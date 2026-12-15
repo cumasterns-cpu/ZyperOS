@@ -130,9 +130,10 @@ endif
 # Desktop OpenGL in SDL2, on the display through EGL, for PortMaster's ports:
 # Stardew Valley's MonoGame asks SDL for an OpenGL 2.1 context, which the port
 # serves with its own gl4es (OpenGL over the GLES2 Panfrost already has),
-# named in SDL_VIDEO_GL_DRIVER. Buildroot ties SDL2's OpenGL to X11, so it is
-# asked for here. Its configure wants GL/gl.h, which Mesa installs once it
-# builds desktop GL (mesa3d-px2's -Dopengl=true).
+# named in SDL_VIDEO_GL_DRIVER, and a port with no gl4es gets Mesa's own
+# desktop GL from libglvnd's libOpenGL.so.0 (package/mesa3d-px2). Buildroot
+# ties SDL2's OpenGL to X11, so it is asked for here. Its configure wants
+# GL/gl.h, which libglvnd installs (Mesa's own, -Dopengl=true, without it).
 ifeq ($(BR2_PACKAGE_MESA3D_PX2),y)
 SDL2_CONF_OPTS += --enable-video-opengl
 endif

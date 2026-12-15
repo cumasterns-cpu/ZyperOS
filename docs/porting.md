@@ -115,6 +115,21 @@ Goal: the card starts, the screen shows the launcher, every key reaches it.
 
 The first build takes hours (the whole toolchain).
 
+**OpenGL for ports.** On Mesa (the Pixel 2's system, `package/mesa3d-px2`:
+the Pixel 2, the R36S, the G350), the image has OpenGL ES 1.1, OpenGL ES 2.0
+to 3.1 and desktop OpenGL, all through EGL, with no X11: libglvnd's
+`libEGL`, `libGLES*` and `libOpenGL.so.0` in front of Mesa
+(`BR2_PACKAGE_LIBGLVND=y` in the defconfig), so a port that asks SDL for a
+desktop OpenGL context gets one. There is no `libGL.so.1`: libglvnd builds
+it only with GLX, which needs X11, and SDL loads `libOpenGL.so.0` when
+`libGL.so.1` is not there; a port that links `libGL.so.1` itself brings its
+own (PortMaster's ports bring gl4es). A handheld on a closed GPU driver (the
+Brick's and the Smart Pro's PowerVR, the Smart Pro S's Mali-G57) has that
+driver's OpenGL ES alone and no desktop OpenGL, so a port that needs desktop
+GL and brings no gl4es does not start there. A new Mesa board sets the same
+option, and `make check-portlibs` holds its config to
+`board/px2/ports-libs.txt`.
+
 **The build.** `src/device/<id>_build.c` (`src/device/build.h`) says the
 architecture, the platform layer and Diatom port it runs, the card's
 partition numbers and the helpers its payload carries. Start with

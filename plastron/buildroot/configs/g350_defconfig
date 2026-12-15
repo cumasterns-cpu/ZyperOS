@@ -51,9 +51,12 @@ BR2_PACKAGE_HOST_GENIMAGE=y
 BR2_PACKAGE_HOST_MTOOLS=y
 BR2_PACKAGE_HOST_UBOOT_TOOLS=y
 
-# Display, graphics (Panfrost on Mali-G31) and SDL2 KMSDRM/GLES2
+# Display, graphics (Panfrost on Mali-G31) and SDL2 KMSDRM/GLES2; libglvnd
+# in front of Mesa, with libOpenGL.so.0 for ports that ask SDL for desktop
+# OpenGL (package/mesa3d-px2/mesa3d-px2.mk)
 BR2_PACKAGE_LIBDRM=y
 BR2_PACKAGE_MESA3D_PX2=y
+BR2_PACKAGE_LIBGLVND=y
 BR2_PACKAGE_SDL2=y
 BR2_PACKAGE_SDL2_KMSDRM=y
 BR2_PACKAGE_SDL2_OPENGLES=y

@@ -56,8 +56,11 @@ BR2_PACKAGE_HOST_UBOOT_TOOLS=y
 BR2_PACKAGE_LIBDRM=y
 
 # Graphics: Mesa's Panfrost for the Mali-G31 (our package, see its Config.in)
-# and SDL2 drawing straight to the display with OpenGL ES, as ZyperOS does
+# and SDL2 drawing straight to the display with OpenGL ES, as ZyperOS does;
+# libglvnd's libraries in front of Mesa, with libOpenGL.so.0 for the ports
+# that ask SDL for desktop OpenGL (package/mesa3d-px2/mesa3d-px2.mk)
 BR2_PACKAGE_MESA3D_PX2=y
+BR2_PACKAGE_LIBGLVND=y
 BR2_PACKAGE_SDL2=y
 BR2_PACKAGE_SDL2_KMSDRM=y
 BR2_PACKAGE_SDL2_OPENGLES=y
