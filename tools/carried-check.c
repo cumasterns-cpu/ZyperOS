@@ -83,7 +83,7 @@ int main(int argc, char **argv)
 		p = plat_profile();
 		CK(!strcmp(p->id, argv[i]), "%s: zyperos.handheld=%s wears %s", own, argv[i], p->id);
 		canvas_init(p);
-		c = canvasfit_for(p->screen.aspect_w, p->screen.aspect_h);
+		c = canvasfit_for(p->screen.aspect_w, p->screen.aspect_h, p->screen.active_h_mm);
 		CK(canvas_w == c.w && canvas_h == c.h, "%s as %s: the canvas is %dx%d, not its screen's %dx%d", own,
 		   argv[i], canvas_w, canvas_h, c.w, c.h);
 		printf("  ok   %s's image as %s: %s, %dx%d panel, canvas %dx%d\n", own, argv[i], p->name,

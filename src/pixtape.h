@@ -11,7 +11,8 @@
  * dither where a smooth drawing has a gradient, no soft edge.
  *
  * A cell is mp4t_cell units, whole pixels on the panel: 8 on the Pixel 2
- * (5 pixels) and the Brick (8), 16 on the Smart Pro (15). The tape is a
+ * (5 pixels) and the Brick (8); 8 too where neither 8 nor 16 units are
+ * whole pixels (the Smart Pro's 6.3, the R36S Plus's 5.5). The tape is a
  * whole number of cells each way, 120 x 76 at its largest with 8-unit cells.
  *
  * Made once, never a frame: the still parts as two textures a cell a texel

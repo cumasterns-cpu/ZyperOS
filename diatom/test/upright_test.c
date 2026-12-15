@@ -20,7 +20,8 @@
  *   -DUPRIGHT_SMARTPRO the TrimUI Smart Pro's: the Brick's port and target
  *                     on its 1280x720 panel, a surface wider than 4:3, where
  *                     the level bar and On-Screen Stats take the launcher's
- *                     scale from the height (720 / 768) and not the width.
+ *                     scale from the height and not the width: 720 over its
+ *                     61.8 mm of glass's 912 units.
  *   -DUPRIGHT_PIXEL2  the GKD Pixel 2's (port/pixel2.c): its window surface,
  *                     here a pbuffer, the portrait panel turned. The window's
  *                     top row is the one the display scans first; GL reads
@@ -34,20 +35,23 @@
  *                     panel, which scans landscape as the R36S's does.
  *   -DUPRIGHT_R36SPLUS the R36S Plus's: the R36S's port (the R36S's image
  *                     runs it) on its square 720x720 panel, not turned, its
- *                     canvas 1024 x 1024, so the launcher's scale 720 / 1024.
+ *                     canvas 1056 x 1056 (its 71.8 mm of glass), so the
+ *                     launcher's scale 720 / 1056.
  *   -DUPRIGHT_R36H    the R36H's: the R36S's port (the R36S's image runs it)
  *                     on the R36S's 640x480 panels, landscape as they scan.
  *   -DUPRIGHT_RGB20S  the Powkiddy RGB20S's: the R36S's port (the R36S's
  *                     image runs it) on its own 640x480 panel, landscape as
  *                     it scans, as the R36S's.
  *   -DUPRIGHT_BRICKPRO the TrimUI Brick Pro's: the Brick's port and target
- *                     (the Brick's image runs it) on its 1024x768 panel.
+ *                     (the Brick's image runs it) on its 1024x768 panel,
+ *                     whose 60.2 mm of glass makes its canvas 1184 x 888:
+ *                     the launcher's scale 768 / 888, where the Brick's is 1.
  *   -DUPRIGHT_SMARTPROS the TrimUI Smart Pro S's: the Pixel 2's port
  *                     (port/smartpros.c is port/pixel2.c with its keys,
  *                     levels and clocks: KMS, GBM and EGL on the A523's
  *                     Mali) and its window surface, on its portrait 720x1280
  *                     panel turned, as the Pixel 2's is, to a 1280x720
- *                     surface: the launcher's scale 720 / 768.
+ *                     surface: the Smart Pro's scale, 720 / 912.
  *
  * With PRESENT_TOP_DOWN where the port defines it. On each target: a frame
  * at Nearest to the pixel, at every other filter its bright corner where it
@@ -90,29 +94,35 @@
 #error "build it as one port: -DUPRIGHT_BRICK, -DUPRIGHT_SMARTPRO, -DUPRIGHT_PIXEL2, -DUPRIGHT_R36S, -DUPRIGHT_G350, -DUPRIGHT_R36SPLUS, -DUPRIGHT_R36H, -DUPRIGHT_RGB20S, -DUPRIGHT_BRICKPRO or -DUPRIGHT_SMARTPROS"
 #endif
 
-/* Each one's panel and surface, and the launcher's scale on it (UNIT_S:
- * the surface over the canvas its shape makes, ZyperOS's src/canvasfit.h,
- * 768 units high on 4:3 and 16:9, 1024 on a square) */
+/* Each one's panel and surface, its glass's lit height in micrometres as
+ * the launcher says it with a game (LIT_UM: RUN panel_h_um=, its profile's
+ * screen.active_h_mm), and the launcher's scale on it (UNIT_S: the surface
+ * over the canvas its shape and its glass make, ZyperOS's src/canvasfit.h,
+ * 768 units high on 4:3 and 16:9 up to 52.5 mm of glass, 1024 on a square,
+ * taller on a taller glass) */
 #ifdef UPRIGHT_SMARTPRO
 #define PORT_NAME "smartpro"
 #define PANEL_W 1280
 #define PANEL_H 720
 #define SURF_W  1280
 #define SURF_H  720
-#define UNIT_S  (720.0f / 768.0f)
+#define LIT_UM  61800
+#define UNIT_S  (720.0f / 912.0f)
 #elif defined(UPRIGHT_BRICKPRO)
 #define PORT_NAME "brickpro"
 #define PANEL_W 1024
 #define PANEL_H 768
 #define SURF_W  1024
 #define SURF_H  768
-#define UNIT_S  1.0f
+#define LIT_UM  60200
+#define UNIT_S  (768.0f / 888.0f)
 #elif defined(UPRIGHT_BRICK)
 #define PORT_NAME "brick"
 #define PANEL_W 1024
 #define PANEL_H 768
 #define SURF_W  1024
 #define SURF_H  768
+#define LIT_UM  48800
 #define UNIT_S  1.0f
 #elif defined(UPRIGHT_R36S)
 #define PORT_NAME "r36s"
@@ -120,6 +130,7 @@
 #define PANEL_H 480
 #define SURF_W  640
 #define SURF_H  480
+#define LIT_UM  52500
 #define UNIT_S  (480.0f / 768.0f)
 #elif defined(UPRIGHT_G350)
 #define PORT_NAME "g350"
@@ -127,6 +138,7 @@
 #define PANEL_H 480
 #define SURF_W  640
 #define SURF_H  480
+#define LIT_UM  52500
 #define UNIT_S  (480.0f / 768.0f)
 #elif defined(UPRIGHT_R36SPLUS)
 #define PORT_NAME "r36splus"
@@ -134,13 +146,15 @@
 #define PANEL_H 720
 #define SURF_W  720
 #define SURF_H  720
-#define UNIT_S  (720.0f / 1024.0f)
+#define LIT_UM  71800
+#define UNIT_S  (720.0f / 1056.0f)
 #elif defined(UPRIGHT_R36H)
 #define PORT_NAME "r36h"
 #define PANEL_W 640
 #define PANEL_H 480
 #define SURF_W  640
 #define SURF_H  480
+#define LIT_UM  52500
 #define UNIT_S  (480.0f / 768.0f)
 #elif defined(UPRIGHT_RGB20S)
 #define PORT_NAME "rgb20s"
@@ -148,6 +162,7 @@
 #define PANEL_H 480
 #define SURF_W  640
 #define SURF_H  480
+#define LIT_UM  52500
 #define UNIT_S  (480.0f / 768.0f)
 #elif defined(UPRIGHT_SMARTPROS)
 #define PORT_NAME "smartpros"
@@ -155,17 +170,20 @@
 #define PANEL_H 1280
 #define SURF_W  1280
 #define SURF_H  720
-#define UNIT_S  (720.0f / 768.0f)
+#define LIT_UM  61800
+#define UNIT_S  (720.0f / 912.0f)
 #else
 #define PORT_NAME "pixel2"
 #define PANEL_W 480
 #define PANEL_H 640
 #define SURF_W  640
 #define SURF_H  480
+#define LIT_UM  36600
 #define UNIT_S  (480.0f / 768.0f)
 #endif
 
 #include "canvasfit.h"   /* the scale the notices are drawn at (unit_scale) */
+#include "panelunits.h"  /* ...with the glass the launcher says (LIT_UM) */
 #include "gles_state.h"
 
 /* What the shared drawing reads, as the ports keep it (port/pixel2.c) */
@@ -671,6 +689,8 @@ int main(int argc, char **argv)
 	diatom_gpu_spec spec = { 3, PW + 36, PH + 32, false, false, false };
 	size_t i;
 
+	/* The glass, as the launcher says it with a game (RUN panel_h_um=) */
+	diatom_port_panel(LIT_UM);
 	/* The thread, as brick.c's gl_ensure starts it */
 	pthread_condattr_init(&ca);
 	pthread_condattr_setclock(&ca, CLOCK_MONOTONIC);

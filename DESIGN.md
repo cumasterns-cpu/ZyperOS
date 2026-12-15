@@ -57,18 +57,25 @@ settles something the lab did not ask about, it says so and gives the reason.
 | | |
 |---|---|
 | Design space (the canvas) | At least 1024 x 768 units on every handheld, the 4:3 block every screen is made in; a panel wider than 4:3 makes it wider, a narrower one taller, to the grid: 1024 x 768 on 4:3, 1368 x 768 on 16:9, 1024 x 1024 on 1:1 (`ZYPEROS_SCREEN_W/H`, `src/canvasfit.h`). A screen takes its places from the canvas's edges, middle, columns and rows, never from a typed 1024 or 768 |
+| A unit on the glass | At most the R36S's: 52.5 mm of lit height over 768 units, 0.0684 mm (`CANVAS_H_UM`). A taller glass (its profile's `screen.active_h_mm`) makes the canvas taller at the panel's shape, to the next 8 units, so its text and rows are the R36S's size in millimetres and it shows more of them. At least the Pixel 2's 48.8 mm over 1024 units across (`check-devices`' floor) |
 | GKD Pixel 2 panel | 640 x 480 shown, 0.625 px per unit; the panel is 480x640 portrait mounted turned, and the picture is turned onto it (`plat_save_screen`, plastron's SDL patch) |
 | TrimUI Brick | 1024 x 768, 1 px per unit |
-| TrimUI Smart Pro | the 1368 x 768 canvas on its 1280 x 720 panel (turned by its kernel), 0.9375 px per unit; no bars |
-| R36S Plus | the 1024 x 1024 canvas on its 720 x 720 panel, 0.703 px per unit; the R36S's image carries it (`config/handhelds`) |
+| TrimUI Smart Pro, Smart Pro S | the 1624 x 912 canvas on the 1280 x 720 panel (turned), 0.789 px per unit, its 61.8 mm of glass (its shape alone made 1368 x 768 at 0.9375, every letter 1.18 times the R36S's); no bars |
+| R36S Plus | the 1056 x 1056 canvas on its 720 x 720 panel, 0.682 px per unit, its 71.8 mm of glass; the R36S's image carries it (`config/handhelds`) |
+| TrimUI Brick Pro | the 1184 x 888 canvas on its 1024 x 768 panel, 0.865 px per unit, its 60.2 mm of glass; the Brick's image carries it |
 | Grid | 8 units, which is exactly 5 panel pixels; 4 units for fine steps |
 | Screen inset | 24 units from every edge for text and marks |
 
-Programs that do not draw in the design space - Diatom's overlay, portkeys -
-draw at 0.625 directly, from the same tokens.
+Programs that draw over a game or a port - Diatom's level bar, On-Screen
+Stats and notices, portkeys' - draw the same tokens at the launcher's scale
+on their panel, from the same rule and the same glass (`src/canvasfit.h`):
+the launcher sends Diatom the panel's lit height with each game (RUN
+`panel_h_um=`), and portkeys wears the profile the boot names, as the
+launcher does.
 
-**The room a taller canvas adds** (1:1's 256 units under the 4:3 block) goes
-where each part of a screen already says it belongs, never to a gap:
+**The room a taller canvas adds** (1:1's 256 units under the 4:3 block, a
+taller glass's on any shape) goes where each part of a screen already says
+it belongs, never to a gap:
 
 - The top bar stays at the top, and the key hints and a page's foot at the
   bottom (`canvas_foot_y`).
@@ -6253,7 +6260,7 @@ turning View moves only the middle:
   its own shape, its middle on the box's and **its foot on the box's foot**
   (so a wide box or the snap leaves the ground above it, never under it).
   On a wider canvas the box takes the width past 4:3's, up to a 4:3 snap's
-  at 448 (600 x 448 on the Smart Pro's 1368), and the list the rest. A 4:3
+  at 448 (600 x 448 on a 16:9 canvas 1368 wide), and the list the rest. A 4:3
   snap plays at 448 x 336 (280 x 210 pixels on the Pixel 2, 200 x 150
   before). src/listbox.h, check-listbox.
 - **Its details over the media's foot**: A's hint inset 24 from the box's
@@ -9456,7 +9463,7 @@ buttons stay the game's. Over your PICO-8 and the ports nothing changes
 yet: their keys are portkeys'.
 
 - **The screenshot** is the frame as it was drawn, before the volume bar
-  over it, 1024 x 768 (the Smart Pro's 1368 x 768), read back as it is
+  over it, 1024 x 768 (the Smart Pro's 1624 x 912), read back as it is
   presented and written off the frame's thread to `Screenshots/ZyperOS/ZyperOS 2026-11-22 10.04.31.png`,
   named as the hotkey names a game's. Over MP4's video the picture is in
   it where the panel shows it, the controls over it as on the panel: where
@@ -11865,7 +11872,7 @@ heading the page's name and the group's count beside it ("1 / 2", as
 About's), L1/R1 going to the group's next page and round; B goes back to the
 list, MENU closes everything. Under the heading: **a readout, then rows**,
 on the R36S's 640 x 480 as on every 4:3 and square screen. On a wide
-screen (the Smart Pro's 1368 x 768) the panel takes the canvas's width less
+screen (the Smart Pro's 1624 x 912) the panel takes the canvas's width less
 its margins (`menu_wide_w`, `g_menu_wide`) and the readout stands at the
 left, the rows beside it (`dt_split`): the same parts, side by side. The rows
 are 37-unit words six grid steps tall (**meta**, `DT_ROW_H`), the label

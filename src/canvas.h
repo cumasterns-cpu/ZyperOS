@@ -8,18 +8,22 @@
  *
  * It is at least 1024 x 768 units, the 4:3 block every screen was made in,
  * and has the shape of the handheld's panel (src/canvasfit.h's rule): a
- * panel wider than 4:3 makes it wider, 1368 x 768 on the TrimUI Smart Pro's
- * 16:9, and a narrower one taller, 1024 x 1024 on the R36S Plus's 1:1; a
- * 4:3 panel (the GKD Pixel 2, the TrimUI Brick, the R36S) makes it the block
- * itself. So a type size and a row are the same size everywhere, and a
- * screen takes its places from the canvas's edges, its middle and its
- * columns, never from a typed 1024 or 768, so it fits whatever room the
- * handheld gives it: more columns on a wide canvas, more rows on a tall one.
+ * panel wider than 4:3 makes it wider, and a narrower one taller, 1024 x
+ * 1024 on a 1:1 panel; a 4:3 panel (the GKD Pixel 2, the TrimUI Brick, the
+ * R36S) makes it the block itself. And a panel taller on the glass than the
+ * R36S's 52.5 mm makes it taller still, at its shape, so a unit is never
+ * larger there than on the R36S: 1624 x 912 on the TrimUI Smart Pro's 61.8
+ * mm 16:9, 1056 x 1056 on the R36S Plus's 71.8 mm 1:1, 1184 x 888 on the
+ * Brick Pro's 60.2 mm 4:3. So a type size and a row are the same size in
+ * units everywhere, and at most the R36S's in millimetres, and a screen
+ * takes its places from the canvas's edges, its middle and its columns,
+ * never from a typed 1024 or 768, so it fits whatever room the handheld
+ * gives it: more columns on a wide canvas, more rows on a tall one.
  *
  * Set once at the start from the device's profile (canvas_init), before
  * anything is drawn or laid out, and again when the host wears another
- * handheld's (--device). A 4:3 handheld's canvas is the 1024 x 768 it always
- * was, unit for unit. */
+ * handheld's (--device). A 4:3 handheld up to 52.5 mm high has the 1024 x
+ * 768 it always had, unit for unit. */
 
 #include "canvasfit.h"   /* CANVAS_W, CANVAS_H, the most each way, and the rule */
 #include "ds/layout.h"   /* DS_FOOT_Y */
@@ -29,21 +33,30 @@
  * ZYPEROS_SCREEN_H) */
 extern int canvas_w, canvas_h;
 
-/* The width of the canvas for a panel of this shape (src/canvasfit.h's
- * rule, which the programs that draw over a game in these units share):
- * CANVAS_H times the aspect, to the nearest 8 units, inside
- * CANVAS_W..CANVAS_W_MAX. 4:3 is 1024, 16:9 is 1368 (1365.3 to the grid),
- * 3:2 is 1152, 1:1 is 1024. A shape it cannot read (a zero) is 4:3's.
- * CANVAS_W_MAX sizes what is kept a whole row of the canvas long, and
- * CANVAS_H_MAX what is kept a whole column high. */
-int canvas_w_for(int aspect_w, int aspect_h);
+/* The width of the canvas for a panel of this shape and lit height
+ * (src/canvasfit.h's rule, which the programs that draw over a game in
+ * these units share): CANVAS_H times the aspect, to the nearest 8 units,
+ * inside CANVAS_W..CANVAS_W_MAX, where the panel is at most 52.5 mm high.
+ * 4:3 is 1024, 16:9 is 1368 (1365.3 to the grid), 3:2 is 1152, 1:1 is
+ * 1024; a taller panel's is wider at its shape, 16:9 at 61.8 mm 1624. A
+ * shape it cannot read (a zero) is 4:3's. CANVAS_W_MAX sizes what is kept
+ * a whole row of the canvas long, and CANVAS_H_MAX what is kept a whole
+ * column high. */
+int canvas_w_for(int aspect_w, int aspect_h, float lit_h_mm);
 
-/* The canvas for this handheld, from its profile's panel shape */
+/* The canvas for this handheld, from its profile's panel shape and its
+ * glass's lit height */
 void canvas_init(const device_profile *p);
 
 /* Whether this canvas is wider than 4:3: the wide size class, where a
- * screen may lay its parts out side by side */
-static inline int canvas_wide(void) { return canvas_w > CANVAS_W; }
+ * screen may lay its parts out side by side. By its shape, not its width
+ * (wider than 4:3 at its height, to the grid): a taller glass's 4:3 or 1:1
+ * canvas is wider than the block too (the Brick Pro's 1184, the R36S Plus's
+ * 1056) and has no room beside a column */
+static inline int canvas_wide(void)
+{
+	return canvas_w > canvasfit_grid((long)canvas_h * CANVAS_W, CANVAS_H);
+}
 
 /* The widest a panel over the screen is: the 4:3 block's width. A panel
  * over a game or a page (the in-game menu, MENU's pages) keeps its 4:3

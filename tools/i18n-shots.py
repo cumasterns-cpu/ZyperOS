@@ -19,8 +19,8 @@ config/handhelds: the Pixel 2, the README's, first, then the Brick, the
 Smart Pro and the R36S), with its own keys,
 rows and words: the Brick's MENU is the word on its key, wider than the
 Pixel 2's three dots, and it has rows the Pixel 2 has not (Bluetooth) and
-the other way round (LED Lights); the Smart Pro's canvas is 1368 units wide
-(src/canvas.h). A string must fit on each, and is drawn if any draws it.
+the other way round (LED Lights); the Smart Pro's canvas is 1624 units wide
+and 912 high (src/canvas.h). A string must fit on each, and is drawn if any draws it.
 
 A layout drawn for English meets words up to half again as long in French or
 Portuguese, and Chinese's taller face. The launcher, built for the host, says
@@ -2549,8 +2549,9 @@ class Stop:
 
 # THE ROOM ON A TALLER CANVAS (DESIGN.md 2). A handheld whose image is
 # another's (config/handhelds' second word: the R36S Plus, carried by the
-# R36S's image) and whose canvas is taller than that one's (1024 x 1024
-# against 1024 x 768) is held to it on every English shot: what sits by an
+# R36S's image; the Brick Pro, by the Brick's) and whose canvas is taller
+# than that one's (1056 x 1056 against 1024 x 768; 1184 x 888 against the
+# Brick's) is held to it on every English shot: what sits by an
 # edge of the screen on the 4:3 canvas keeps to that edge (the top bar, the
 # key hints at the foot), and a piece in the middle stays there, so each edge's
 # plain band (rows with nothing drawn in them) grows by at most half the

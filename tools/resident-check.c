@@ -53,6 +53,9 @@ long plat_spawn_detached_pid(char *const argv[], const char *const envkv[],
 /* ---- the device, stubbed: resident.c's other neighbours ------------------ */
 
 void device_display_release(void) {}
+/* The profile the launcher wears: its glass, for RUN's panel_h_um */
+static const device_profile worn = { .id = "desktop", .screen = { .active_h_mm = 48.8f } };
+const device_profile *plat_profile(void) { return &worn; }
 void device_display_take(void) {}
 unsigned device_game_wait(unsigned ms) { return ms; }
 void device_levels_forget(void) {}

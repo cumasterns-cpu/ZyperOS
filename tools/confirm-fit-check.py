@@ -116,12 +116,16 @@ def main():
                 print("    Delete Game, Castlevania - Symphony of the Night, de: %d lines in %s" % (
                     gd["lines"], "meta" if gd["meta"] else "menu"))
             # The fallbacks, on a name made long on purpose. A canvas taller
-            # than 768 units (the R36S Plus's 1024, src/canvasfit.h) gives
-            # the question the added height, and there both names fit
-            # whole in **menu**: the longest a question's sentence holds
-            # (src/confirmq.c, 511 bytes) on 8 lines
+            # than 768 units (src/canvasfit.h: the R36S Plus's 1056, the
+            # Smart Pro's 912, the Brick Pro's 888) gives the question the
+            # added height: a long name fits whole in **menu** there, and
+            # the longest a question's sentence holds (src/confirmq.c, 511
+            # bytes) whole and not scrolling, in **menu** where the canvas
+            # is 1024 high or more (its 8 lines), in **meta** where less
+            # height was added
             long_name = "Castlevania - Symphony of the Night " * 3
-            tall = canvas_h(Path(tmp) / "s.png") > 768
+            high = canvas_h(Path(tmp) / "s.png")
+            tall, roomy = high > 768, high >= 1024
             r, rows = lay(device, tmp, long_name.strip())
             v = rows.get(("en", "game-delete"))
             if tall:
@@ -133,9 +137,10 @@ def main():
             r, rows = lay(device, tmp, (long_name * 4).strip())
             v = rows.get(("en", "game-delete"))
             if tall:
-                if not v or v["meta"] or v["scroll"] or not v["side"] or not v["whole"]:
+                if not v or (roomy and v["meta"]) or v["scroll"] or not v["side"] or not v["whole"]:
                     fails.append("%s: the longest name does not fit Delete Game's question whole in the "
-                                 "taller canvas's room: %s" % (device, v))
+                                 "taller canvas's room (%d units high%s): %s"
+                                 % (device, high, ", in menu" if roomy else "", v))
             elif not v or not v["meta"] or not v["scroll"] or not v["side"]:
                 fails.append("%s: a name too long even for meta does not scroll: %s" % (device, v))
     for f in fails:

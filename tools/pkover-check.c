@@ -21,12 +21,14 @@
 #include "../src/osdbar.h"
 #include "pkover.h"
 
-/* The Pixel 2's panel as portkeys finds it, landscape, and the launcher's
- * units on it as portkeys takes them (src/canvasfit.h): 0.625 */
+/* The Pixel 2's panel as portkeys finds it, landscape, its glass's lit
+ * height (src/device/pixel2_profile.c), and the launcher's units on it as
+ * portkeys takes them (src/canvasfit.h): 0.625 */
 #define LW 640
 #define LH 480
-#define PANEL_S canvasfit_surface_scale(LW, LH)
-#define BAR_X   OSDBAR_X_ON(canvasfit_for(LW, LH).w)
+#define LIT_MM  36.6f
+#define PANEL_S canvasfit_surface_scale(LW, LH, LIT_MM)
+#define BAR_X   OSDBAR_X_ON(canvasfit_for(LW, LH, LIT_MM).w)
 
 static int fails;
 #define CHECK(cond, what) do { if (!(cond)) { printf("  FAIL %s\n", what); fails++; } } while (0)

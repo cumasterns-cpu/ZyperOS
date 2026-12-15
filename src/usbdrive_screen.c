@@ -119,11 +119,9 @@ int usb_ask_tiles(menu_row tiles[4], int what[4], int marks[4], bool dev)
 #define UD_SPEED_H   80          /* the speed's slot: the title face's line */
 #define UD_TOTAL_CY  488
 #define UD_TOTAL_H   48          /* the total's: the meta face's */
-/* The saved pictures: 0.625 of the canvas both ways, 640 x 480 on a 4:3 one
- * (the device's plat_save_screen_hidden makes them so; usbdrive takes a
- * picture's width from its file and the atlas's from its size line) */
-#define UD_SAVE_W    (ZYPEROS_SCREEN_W * 5 / 8)
-#define UD_SAVE_H    480
+/* The saved pictures (usbdrive_screen.h's UD_SAVE_W and UD_SAVE_H): the
+ * canvas at 480 rows, 640 x 480 on a 4:3 one; a place on them in units
+ * (UD_PX) and a length up to the pixel it ends in (UD_PX_UP) */
 
 /* The tokens of a number, as plastron's usbdrive makes them (its
  * drivestat.h): each digit, the mark, the space, a unit, "/s" */
@@ -542,18 +540,18 @@ bool usb_drive_atlas(app *a, const char *raw, const char *txt, FILE *shot)
 	else if (!plat_save_screen_hidden(raw) || !(f = fopen(txt, "w"))) return false;
 	fprintf(f, "zyperos-drive-atlas 2\nsize %d %d\n", UD_SAVE_W, UD_SAVE_H);
 	for (i = 0; i < UD_SLOTS; i++)
-		fprintf(f, "slot %s %d %d %d %d left\n", SLOT[i], slot[i].x0 * 5 / 8, slot[i].y0 * 5 / 8,
-		        slot[i].x1 * 5 / 8, slot[i].y1 * 5 / 8);
+		fprintf(f, "slot %s %d %d %d %d left\n", SLOT[i], UD_PX(slot[i].x0), UD_PX(slot[i].y0),
+		        UD_PX(slot[i].x1), UD_PX(slot[i].y1));
 	/* A cell up to the pixel its width ends in */
 	for (i = 0; i < UT_TOKENS; i++) {
-		fprintf(f, "glyph b%s %d %d %d %d\n", TOKEN[i], bx[i] * 5 / 8, (bcy[i] - UD_SPEED_H / 2) * 5 / 8,
-		        (ud_cell(ft, i) * 5 + 7) / 8, UD_SPEED_H * 5 / 8);
-		fprintf(f, "glyph s%s %d %d %d %d\n", TOKEN[i], (32 + i * 56) * 5 / 8, (248 - UD_TOTAL_H / 2) * 5 / 8,
-		        (ud_cell(fs, i) * 5 + 7) / 8, UD_TOTAL_H * 5 / 8);
+		fprintf(f, "glyph b%s %d %d %d %d\n", TOKEN[i], UD_PX(bx[i]), UD_PX(bcy[i] - UD_SPEED_H / 2),
+		        UD_PX_UP(ud_cell(ft, i)), UD_PX(UD_SPEED_H));
+		fprintf(f, "glyph s%s %d %d %d %d\n", TOKEN[i], UD_PX(32 + i * 56), UD_PX(248 - UD_TOTAL_H / 2),
+		        UD_PX_UP(ud_cell(fs, i)), UD_PX(UD_TOTAL_H));
 	}
 	for (i = 0; i < 4; i++)
-		fprintf(f, "glyph %s %d %d %d %d\n", MARK[i], (32 + i * 96) * 5 / 8, (336 - UD_MARK / 2) * 5 / 8,
-		        UD_MARK * 5 / 8, UD_MARK * 5 / 8);
+		fprintf(f, "glyph %s %d %d %d %d\n", MARK[i], UD_PX(32 + i * 96), UD_PX(336 - UD_MARK / 2),
+		        UD_PX(UD_MARK), UD_PX(UD_MARK));
 	return shot ? true : fclose(f) == 0;
 }
 
@@ -563,14 +561,18 @@ bool usb_drive_atlas(app *a, const char *raw, const char *txt, FILE *shot)
  * (src/osdbar.h, the one every other place shows) at each rung, already laid
  * on the page's ground, where it sits at the top. False where the backlight
  * has no ladder to hand on (the Brick). */
-#define UD_BAR_X ((ZYPEROS_SCREEN_W - OSDBAR_W) / 2 * 5 / 8)   /* OSDBAR_X on 4:3: in the middle */
-#define UD_BAR_Y ((OSDBAR_Y * 5) / 8)
-#define UD_BAR_W ((OSDBAR_W * 5 + 7) / 8)
-#define UD_BAR_H ((OSDBAR_H * 5 + 7) / 8)
+#define UD_BAR_X UD_PX((ZYPEROS_SCREEN_W - OSDBAR_W) / 2)   /* OSDBAR_X on 4:3: in the middle */
+#define UD_BAR_Y UD_PX(OSDBAR_Y)
+#define UD_BAR_W UD_PX_UP(OSDBAR_W)
+#define UD_BAR_H UD_PX_UP(OSDBAR_H)
+/* The bar's pixels a unit there, and the most it is: 0.625 a unit, a
+ * canvas being 768 high at the least */
+#define UD_BAR_K ((float)UD_SAVE_H / (float)ZYPEROS_SCREEN_H)
+#define UD_BAR_MOST (((OSDBAR_W * 5 + 7) / 8) * ((OSDBAR_H * 5 + 7) / 8))
 
 static bool usb_drive_bright(const char *txt, const char *raw)
 {
-	static uint32_t px[UD_BAR_W * UD_BAR_H];
+	static uint32_t px[UD_BAR_MOST];
 	const ds_theme *t = theme();
 	FILE *f;
 	int k, i;
@@ -581,7 +583,7 @@ static bool usb_drive_bright(const char *txt, const char *raw)
 	fprintf(f, "\nbar %d %d %d %d\n", UD_BAR_X, UD_BAR_Y, UD_BAR_W, UD_BAR_H);
 	if (fclose(f) != 0 || !(f = fopen(raw, "wb"))) return false;
 	for (k = 0; k <= PLAT_BRIGHT_MAX; k++) {
-		osdbar_render(px, UD_BAR_W, UD_BAR_H, UD_BAR_W, 0.625f, theme_index(), OSDBAR_BRIGHT, k,
+		osdbar_render(px, UD_BAR_W, UD_BAR_H, UD_BAR_W, UD_BAR_K, theme_index(), OSDBAR_BRIGHT, k,
 		              PLAT_BRIGHT_MAX, 1.0f, false);
 		/* Over the ground, as the page has it there */
 		for (i = 0; i < UD_BAR_W * UD_BAR_H; i++) {

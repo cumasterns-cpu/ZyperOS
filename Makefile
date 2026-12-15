@@ -1366,9 +1366,10 @@ build-native/zyhome-check: tools/zyhome-check.c tools/zychord.h src/device/devin
 
 # The launcher's canvas on a panel (src/canvasfit.h) as the launcher, its
 # copy onto the panel, Diatom and portkeys take it: each profile's canvas the
-# one its panel makes and a unit the pixels it always was, a 720x720 panel's
-# 1:1 canvas whole, a canvas of another shape in the middle, and none of
-# those programs with a panel size or scale of its own.
+# one its panel and its glass make and a unit no larger on the glass than the
+# R36S's, a 720x720 panel's 1:1 canvas whole, a canvas of another shape in
+# the middle, and none of those programs with a panel size or scale of its
+# own, nor a canvas from the shape alone.
 check-canvasfit: build-native/canvasfit-check
 	@./build-native/canvasfit-check
 
@@ -2306,7 +2307,7 @@ check-strings:
 
 # The launcher's main screens in each language and the pseudo-locale, from the
 # host build, as the Pixel 2, the Brick and the Smart Pro (tools/i18n-shots.py,
-# DEVICES; the Smart Pro on its 1368-unit canvas):
+# DEVICES; the Smart Pro on its 1624-unit canvas):
 # fails where a string from res/strings is cut, broken past its lines or drawn
 # off the screen in any language on either handheld (src/ui.c says so on
 # stderr; the Brick's MENU is a word, wider than the Pixel 2's three dots),
@@ -2888,9 +2889,10 @@ check-device-compile:
 		b=$$(sed -n 's/^ZYDEV_BACKEND = //p' config/device/$$d.mk); \
 		echo "    for $$d (tools/pkdev_$$b.c)"; \
 		$(CC) $$F -Isrc -Idiatom/src -Idiatom/include -DZYPEROS_PROFILE=device_profile_$$d \
+			-DZYPEROS_IMAGE_CARRIES=ZY_CARRIED_BY_$$d \
 			tools/portkeys.c tools/pkkeys.c tools/pkfeel.c src/menukeys.c src/menubutton.c src/ctl.c src/hotkeys.c \
 			tools/pkshutter.c src/pcm_out.c tools/pkdev.c tools/pkdev_$$b.c tools/pkfb.c \
-			tools/pklayer.c tools/pklayer_sunxi.c; \
+			tools/pklayer.c tools/pklayer_sunxi.c src/profile.c; \
 	done; \
 	echo "  launcher: every src/*.c and src/ds/*.c as a device builds them (mk/cross.mk, no ZYPEROS_DESK),"; \
 	echo "    a call to an undeclared function an error, as plastron's GCC makes it"; \

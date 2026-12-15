@@ -683,16 +683,23 @@ bool plat_resident_send(const plat_game_run *run)
 		 * every game, so a Diatom that has restarted has it again and a new
 		 * zone reaches the next game. Ignored by an older Diatom. */
 		const char *zone = getenv("TZ");
+		/* The panel's lit height, in micrometres, from the profile this
+		 * process wears (the one the boot names): Diatom draws the level
+		 * bar, On-Screen Stats and the notices in this canvas's units with
+		 * it (src/canvasfit.h), which the surface alone cannot say where two
+		 * handhelds share a panel's pixels but not its glass. With every
+		 * game, as the zone. Ignored by an older Diatom. */
+		const int panel_um = (int)(plat_profile()->screen.active_h_mm * 1000.0f + 0.5f);
 
 		/* card=, the frame the game's card shows (src/cardart.h): ignored
 		 * by an older Diatom, as its protocol promises unknown keys are */
 		if (!dsend("RUN\tcore=%s\trom=%s\ttag=%s"
 		           "\tresume=%s\texit_state=%s\tpreview=%s\tcard=%s"
-		           "\tconsole=%d\tcheevos=%s\ttz=%s%s%s",
+		           "\tconsole=%d\tcheevos=%s\ttz=%s\tpanel_h_um=%d%s%s",
 		           core, rom, tag,
 		           resume ? resume : "", exit_state ? exit_state : "",
 		           preview ? preview : "", card ? card : "",
-		           console, cheevos ? cheevos : "", zone ? zone : "",
+		           console, cheevos ? cheevos : "", zone ? zone : "", panel_um,
 		           d_run_keys[0] ? "\t" : "", d_run_keys)) {
 			d_run_keys[0] = '\0';
 			device_display_take();      /* no game is coming */

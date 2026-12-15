@@ -12,9 +12,12 @@ CHECKS += check-devices
 #| carries: that image's build, its card folder naming it), each image's Shader list's pictures its
 #| panels', and the choice of one by its id, as `--device` makes it; the canvas
 #| (`src/canvasfit.h`): at least 1024 x 768, as wide and as high as the panel's shape on the
-#| 8-unit grid (1368 x 768 on 16:9, 1024 x 1024 on 1:1), each handheld's canvas, and the 4:3
+#| 8-unit grid (1368 x 768 on 16:9, 1024 x 1024 on 1:1), taller at its shape for a glass over
+#| 52.5 mm (1624 x 912 on the Smart Pro's 61.8 mm, 1056 x 1056 on the R36S Plus's, 1184 x 888 on
+#| the Brick Pro's), each handheld's canvas within the most each way at its shape, and the 4:3
 #| column; and no handheld's interface physically smaller than on the smallest screen ZyperOS
 #| ships: the millimetres of glass a canvas unit gets across (the lit width over the canvas's
 #| width) at least the GKD Pixel 2's 48.8 mm over 1024 units, each handheld's figure printed;
 #| under it its text and keys would be drawn smaller than on any shipped handheld, which needs a
-#| design decision first
+#| design decision first; nor larger than on the R36S: the millimetres a unit gets up (the lit
+#| height over the canvas's height) at most its 52.5 mm over 768 units, each figure printed

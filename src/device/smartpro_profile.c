@@ -2,8 +2,9 @@
 /* The TrimUI Smart Pro (TG5040) as a profile (src/device/profile.h). It is
  * the Brick's board (the same A133 family and plastron's kernel for it) with
  * its own panel: 4.96 in at 720x1280, mounted turned, 109.8 x 61.8 mm of
- * glass (a 16:9 panel of that diagonal). Its canvas is 16:9 too, 1368 x 768
- * (src/canvas.h), scaled onto the whole panel (src/device/brick.c).
+ * glass (a 16:9 panel of that diagonal). Its canvas is 16:9 too, and its
+ * 61.8 mm of glass makes it 1624 x 912 (src/canvas.h: a unit no larger than
+ * the R36S's), scaled onto the whole panel (src/device/brick.c).
  *
  * From a static read of TrimUI's firmware 1.1.1 (the plan's Task 1): the
  * panel is turned a quarter, 270 as on the Pixel 2 (TrimUI's kernel turns

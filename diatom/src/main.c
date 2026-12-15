@@ -4930,6 +4930,10 @@ int main(int argc, char **argv)
 			sn.menukeys = m.menukeys;
 			sn.menu = m.menu;
 			sn.menumark = m.menumark;
+			/* The panel's glass for the launcher's units over the game
+			 * (the level bar, On-Screen Stats, the notices), with every
+			 * game, so a Diatom that has restarted has it again */
+			diatom_port_panel(m.panel_h_um);
 			sn.mode   = start_mode;
 			sn.filter = start_filter;
 			sn.strength = start_strength;

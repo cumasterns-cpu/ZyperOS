@@ -31,6 +31,8 @@
  * B leaves; this page starts it and draws what it says. */
 #define UP_X       90                         /* the page's left and right edge */
 #define UP_W       (ZYPEROS_SCREEN_W - 2 * UP_X)
+/* What's New's more marks' middle: past its lines' end, in the margin */
+#define UP_MORE_X  (UP_X + UP_W + DS_GRID + DS_MORE_W / 2)
 /* The page is one column of bands between those edges, laid out by rules
  * (src/ds/flex.h, update_page_draw): the heading's, the versions' (Zyper at
  * its left), What's New taking what is left, the bar's, and the keys on
@@ -325,9 +327,12 @@ void update_page_draw(app *a, const char *heading, const su_page *p,
 				ui_text(r, fs, ln[k].text, UP_X + 40, ui_cap_y(fs, y), -1, UI_TEXT_SOFT);
 			}
 		}
-		/* More above, more below: the menus' arrows, at the right */
-		if (g_up_scroll > 0) up_arrow_v(r, UP_X + UP_W - 8, top - 30, true);
-		if (k < n) up_arrow_v(r, UP_X + UP_W - 8, note_end + 4, false);
+		/* More above, more below: the menus' arrows, at the right, in the
+		 * page's margin a grid step past the lines' end (UP_X + UP_W),
+		 * never in their column: a long last line in sight ran into the
+		 * one below (Japanese on a canvas 888 high) */
+		if (g_up_scroll > 0) up_arrow_v(r, UP_MORE_X, top - 30, true);
+		if (k < n) up_arrow_v(r, UP_MORE_X, note_end + 4, false);
 		g_up_more = k < n;
 	}
 

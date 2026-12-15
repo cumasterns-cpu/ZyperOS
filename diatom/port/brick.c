@@ -57,6 +57,7 @@
 #include "diatom_port.h"
 #include "ladder.h"
 #include "canvasfit.h"
+#include "panelunits.h"
 #include "hud.h"
 #include "osdbar.h"
 #include "panelgamma.h"
@@ -947,10 +948,12 @@ static void overlay_page(uint8_t *base, int page, diatom_rect dst)
 /* The level bar: the launcher's own pill, from the same code (osdbar.c, which
  * is ZyperOS's src/osdbar.c), so a volume press looks the same in a game as on
  * the shelf, over a port and in a game on the Pixel 2. At the launcher's
- * scale on the canvas the panel's shape makes (canvasfit.h, ZyperOS's
- * src/canvasfit.h). The Brick's 1024x768 is one pixel a unit, so it
- * is drawn at scale 1: 476 x 92 pixels with its shadow, the pill 452 x 64 at
- * 22 under the top edge, centered; the Smart Pro's 1280x720 at 0.9375. Drawn into ordinary memory, premultiplied, and again only when
+ * scale on the canvas the panel's shape and its lit height make
+ * (panelunits.h, ZyperOS's src/canvasfit.h). The Brick's 1024x768 is one
+ * pixel a unit, so it is drawn at scale 1: 476 x 92 pixels with its shadow,
+ * the pill 452 x 64 at 22 under the top edge, centered; the Smart Pro's
+ * 1280x720 at 0.789, the Brick Pro's 1024x768 at 0.865. Drawn into
+ * ordinary memory, premultiplied, and again only when
  * the level, the fade or the theme moves; the slide is where it goes on the
  * page.
  *
@@ -986,7 +989,7 @@ static void bar_frame(void)
 	static int drawn_theme;
 	static float drawn_alpha;
 	static unsigned colors_seen;
-	const float s = canvasfit_surface_scale((int)g_vinfo.xres, (int)g_vinfo.yres);
+	const float s = panel_unit_scale((int)g_vinfo.xres, (int)g_vinfo.yres);
 	const uint64_t now = diatom_port_now_us();
 	osdbar_look look;
 	float alpha, rise;
@@ -2437,9 +2440,9 @@ static void hud_cpu_update(void)
 	g_hudc_style = st;
 	g_hudc_colors = colors;
 	g_hudc_rect.w = 0;
-	/* At the launcher's scale (canvasfit.h): 1 on the Brick, 0.9375 on the
+	/* At the launcher's scale (panelunits.h): 1 on the Brick, 0.789 on the
 	 * Smart Pro's 1280x720 */
-	const float k = canvasfit_surface_scale((int)g_vinfo.xres, (int)g_vinfo.yres);
+	const float k = panel_unit_scale((int)g_vinfo.xres, (int)g_vinfo.yres);
 	hud_size(text, k, &st, &w, &h);
 	if (!w || w > 1024 || h > 128 || w > (int)g_vinfo.xres || h > (int)g_vinfo.yres) return;
 	hud_render(g_hudc_px, w, h, w, k, text, &st, &colors, false);

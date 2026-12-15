@@ -36,6 +36,7 @@
 #include "deskcable.h"
 #include "usbport.h"   /* plat_usb_port: the worn profile's port */
 #endif
+#include "usbdrive_pics.h"   /* plat_save_screen_hidden: usbdrive's pictures' size */
 
 /* The Brick's own hardware: a device build's alone (mk/cross.mk). The host
  * build (mk/native.mk, ZYPEROS_DESK) takes the host's half beside it on
@@ -71,7 +72,8 @@
 static SDL_Window *win;
 static SDL_Renderer *ren;
 /* A panel of another size than the canvas (src/canvas.h): the Smart Pro's
- * 1280x720 under its 1368x768 canvas. The canvas is drawn into screen_tex,
+ * 1280x720 under its 1624x912 canvas, the Brick Pro's 1024x768 under its
+ * 1184x888. The canvas is drawn into screen_tex,
  * at its own size, and plat_present scales it onto the whole panel
  * (screen_dst). NULL where the panel is the canvas (the Brick's 1024x768,
  * the host's desktop): the window is the screen, as it always was. */
@@ -476,19 +478,20 @@ bool plat_save_screen(const char *path) { (void)path; return false; }
 
 #ifdef BRICK_HW
 /* Flash Drive's pictures for usbdrive (src/usbdrive_screen.c): the frame
- * just drawn, never shown, read back and made 0.625 of the canvas, 640x480
- * on a 4:3 one and 855x480 on the Smart Pro's 1368x768, the size usbdrive's
- * atlas is laid out in, landscape (the Brick's panel is not turned), as raw
- * XRGB8888. usbdrive's page on the Brick (plastron's
- * package/usbdrive/src/panel_fb.c) scales it up to the panel again. Each
- * picture is the average of the 1.6 x 1.6 frame pixels under it, two taps a
+ * just drawn, never shown, read back and made 480 rows at the canvas's
+ * shape (src/usbdrive_pics.h), 640x480 on a 4:3 one and 854x480 on the
+ * Smart Pro's 1624x912, the size usbdrive's atlas is laid out in, landscape
+ * (the Brick's panel is not turned), as raw XRGB8888. usbdrive's page on
+ * the Brick (plastron's package/usbdrive/src/panel_fb.c) scales it up to
+ * the panel again. Each picture is the average of the frame pixels under
+ * it (1.6 x 1.6 on a canvas 768 high, 1.9 on the Smart Pro's), two taps a
  * way, so text keeps its weight. A few frames at Flash Drive's start: a
  * read back here costs nothing a game would see. */
-/* usbdrive's pictures' size: src/usbdrive_screen.c's UD_SAVE_W and
+/* usbdrive's pictures' size: src/usbdrive_pics.h's UD_SAVE_W and
  * UD_SAVE_H, the units its atlas is written in (a file's format, not a
  * place on this screen) */
-#define SAVE_W (ZYPEROS_SCREEN_W * 5 / 8)
-#define SAVE_H 480
+#define SAVE_W UD_SAVE_W
+#define SAVE_H UD_SAVE_H
 bool plat_save_screen_hidden(const char *path)
 {
 	const int w = ZYPEROS_SCREEN_W, h = ZYPEROS_SCREEN_H;
@@ -542,7 +545,7 @@ static void panel_seen(int *w, int *h)
  * (src/portmenu.h, tools/pkfb.h): "ZPST", the width and the height, then the
  * panel's rows as fb0's page held them, XRGB8888. A page is the panel as it
  * is seen (panel_seen), landscape and never turned back: the Brick's is the
- * canvas, the Smart Pro's 1280x720 under its 1368x768 canvas, which the menu
+ * canvas, the Smart Pro's 1280x720 under its 1624x912 canvas, which the menu
  * draws it over whole (paused_backdrop) as it draws its own pages; its alpha,
  * which the page's bytes leave as the GPU wrote it, made opaque. A still of
  * another size is no page of this panel's and has none. */

@@ -199,15 +199,16 @@ static void upload_frame(const mailbox_frame *f)
 }
 
 /* The launcher's scale on this surface: output pixels per unit of the canvas
- * the surface's shape makes (canvasfit.h, ZyperOS's src/canvasfit.h). 0.625
- * on the 640x480 panels, 1 on the Brick's 1024x768, 0.9375 on the Smart
- * Pro's 1280x720 and on a 720x720 one: the Brick's CPU path draws its bar
- * and On-Screen Stats at the same (brick.c's bar_frame and hud_cpu_update).
- * The width alone is no measure of it: the Smart Pro's 1280 / 1024 is 1.25,
- * and at that the GPU path drew neither the bar nor the line. */
+ * the surface's shape and the panel's lit height make (panelunits.h,
+ * ZyperOS's src/canvasfit.h). 0.625 on the 640x480 panels, 1 on the Brick's
+ * 1024x768, 0.789 on the Smart Pro's 1280x720, 0.682 on the R36S Plus's
+ * 720x720: the Brick's CPU path draws its bar and On-Screen Stats at the
+ * same (brick.c's bar_frame and hud_cpu_update). The width alone is no
+ * measure of it: the Smart Pro's 1280 / 1024 is 1.25, and at that the GPU
+ * path drew neither the bar nor the line. */
 static float unit_scale(void)
 {
-	return canvasfit_surface_scale(g_surface_w, g_surface_h);
+	return panel_unit_scale(g_surface_w, g_surface_h);
 }
 
 /* The level bar: the launcher's own pill, from the same code (osdbar.c, which

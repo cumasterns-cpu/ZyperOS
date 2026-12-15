@@ -10,6 +10,11 @@ window, as check-ingame-colors runs it, on the README's demonstration card,
 with a Diatom of the check's own on the resident's socket (src/resident.c):
 a game a power-off left running, so the start goes straight back into it
 with the menu up, its RUN line kept. Then:
+  - as every handheld in config/handhelds, a Game Boy game: RUN says the
+    panel's lit height, panel_h_um= its profile's screen.active_h_mm in
+    micrometres, which Diatom draws the launcher's units over the game
+    with (src/canvasfit.h: the R36S's image runs on an R36S Plus, the
+    Brick's on a Brick Pro, and the panel alone does not say its glass);
   - as every handheld in config/handhelds whose profile has a left stick
     (the R36S and the Smart Pro; desk's `stick l` answered), a Game Boy
     game (a system whose
@@ -46,6 +51,7 @@ import argparse
 import importlib.machinery
 import importlib.util
 import os
+import re
 import shutil
 import socket
 import sqlite3
@@ -216,6 +222,14 @@ def controls(w):
     return w.rows() if ok else []
 
 
+def lit_um(device):
+    """The handheld's lit height in micrometres, as its profile writes it
+    (src/device/<id>_profile.c's screen.active_h_mm)"""
+    text = (ROOT / 'src' / 'device' / f'{device}_profile.c').read_text(encoding='utf-8')
+    m = re.search(r'\.active_h_mm\s*=\s*([0-9]+(?:\.[0-9]+)?)f?\b', text)
+    return round(float(m.group(1)) * 1000) if m else None
+
+
 def left_stick(s):
     """Whether the handheld the launcher runs as has a left stick, as its
     profile says (desk's `stick l` is answered where it has one, as
@@ -238,6 +252,10 @@ def game_walk(binary, desk, tmp, base, device):
             return
         here = left_stick(s)
         run = s.diatom.run()
+        um = lit_um(device)
+        check(um is not None and f'panel_h_um={um}' in run,
+              f'{name}: RUN says its glass, panel_h_um={um} '
+              f'({sorted(k for k in run if k.startswith("panel"))})')
         if here:
             check('lstick=dpad' in run, f'{name}: RUN says lstick=dpad, On as it ships ({sorted(run)})')
         else:

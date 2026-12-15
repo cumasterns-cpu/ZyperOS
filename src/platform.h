@@ -37,7 +37,9 @@
 
 /* The canvas every screen is drawn in (src/canvas.h): at least 1024 x 768
  * units, the shape of the handheld's panel, 1024 x 768 on a 4:3 panel,
- * 1368 x 768 on a 16:9 one, 1024 x 1024 on a 1:1 one. A run-time size, set
+ * 1368 x 768 on a 16:9 one, 1024 x 1024 on a 1:1 one, and taller at that
+ * shape where the glass is taller than 52.5 mm (1624 x 912 on the Smart
+ * Pro's 16:9). A run-time size, set
  * from the device's profile at the start: a screen lays itself out from it,
  * never from a typed 1024 or 768. */
 #include "canvas.h"

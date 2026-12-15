@@ -210,11 +210,15 @@ static uint32_t bar[OSDBAR_W * OSDBAR_H], note[1024 * 200];
 static uint32_t *out, *scratch, *ref, *canvas, *panel_px;
 #define ROOM ((size_t)1400 * 1400)
 
+/* The panel's lit height the scene is laid out for: the handheld's own
+ * (its profile's), as portkeys takes it from the profile the boot names */
+static float scene_mm;
+
 /* The bar at `rise`, the heat notice's place with a notice in it, the disc:
  * as portkeys's scene_fill lays them on the landscape surface lw x lh */
 static void scene(pk_scene *s, int lw, int lh, float rise)
 {
-	const float k = canvasfit_surface_scale(lw, lh);
+	const float k = canvasfit_surface_scale(lw, lh, scene_mm);
 	int bw, bh, nw = lw * 5 / 8, nh = lh / 8, i;
 
 	memset(s, 0, sizeof *s);
@@ -222,7 +226,7 @@ static void scene(pk_scene *s, int lw, int lh, float rise)
 	s->lh = lh;
 	osdbar_size(k, &bw, &bh);
 	osdbar_render(bar, bw, bh, bw, k, DS_LIGHT, OSDBAR_VOLUME, 12, 20, 1.0f, true);
-	s->layer[PK_LAYER_BAR] = (pk_layer){ bar, (int)(OSDBAR_X_ON(canvasfit_for(lw, lh).w) * k + 0.5f),
+	s->layer[PK_LAYER_BAR] = (pk_layer){ bar, (int)(OSDBAR_X_ON(canvasfit_for(lw, lh, scene_mm).w) * k + 0.5f),
 	                                     (int)((OSDBAR_Y - rise) * k + 0.5f), bw, bh };
 	for (i = 0; i < nw * nh; i++) note[i] = 0xD8000000u | (uint32_t)(i * 2654435761u >> 8 & 0x00C0C0C0u);
 	s->layer[PK_LAYER_NOTICE] = (pk_layer){ note, (lw - nw) / 2, lh - nh - lh / 24, nw, nh };
@@ -305,6 +309,7 @@ typedef struct {
 	const char *name;
 	int pw, ph, rotate;
 	bool turned;
+	float mm;
 } handheld;
 
 /* The handhelds on the A133's display engine (the Brick's backend: the
@@ -325,7 +330,8 @@ static handheld from_profile(const char *name, const device_profile *d)
 	const int turn = d->screen.turn;
 
 	return (handheld){ name, d->screen.panel_w, d->screen.panel_h,
-	                   turn == 270 ? 0x300 : turn == 90 ? 0x100 : turn == 180 ? 0x200 : 0, turn != 0 };
+	                   turn == 270 ? 0x300 : turn == 90 ? 0x100 : turn == 180 ? 0x200 : 0, turn != 0,
+	                   d->screen.active_h_mm };
 }
 
 static void handheld_checks(const handheld *h)
@@ -340,6 +346,7 @@ static void handheld_checks(const handheld *h)
 	uint32_t *keep0, *keep1;
 
 	printf("%s (%dx%d, fb0 turned %#x):\n", h->name, h->pw, h->ph, (unsigned)h->rotate);
+	scene_mm = h->mm;
 	panel_w = h->pw;
 	panel_h = h->ph;
 	rotate = h->rotate;

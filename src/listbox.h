@@ -10,7 +10,7 @@
  *
  * The media's box is as tall as the rows in sight (448) and square on the
  * 4:3 canvas; a wider canvas gives it the width past 4:3's, up to a 4:3
- * snap's at that height (600 on the Smart Pro's 1368), and the list the
+ * snap's at that height (600 on a 16:9 canvas 1368 wide), and the list the
  * rest. A picture (the cover, the snap) is whole in it at its own shape,
  * its foot on the box's, so the details over that foot stand at one height
  * for every shape: A's hint inset from the foot, the facts on it, inset from

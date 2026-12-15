@@ -241,14 +241,20 @@ static int menu_code = PK_BTN_MENU, batt_empty_mv;
 #define CARD       "/dev/dri/card0"
 
 /* The launcher's units on the panel (src/canvasfit.h): the canvas the
- * panel's shape makes, as the launcher has it there, and the panel's pixels
- * to a unit of it - 0.625 on the 640x480 panels, 0.9375 on a 720x720 one -
- * from the mode the port's display is in (find_crtc, panel_fit), the panel
- * as it is seen, landscape. All 0 until a display has been found: the bar's
- * size, the notices' pixels and the line's are made at the scale then. */
+ * panel's shape and its lit height make, as the launcher has it there, and
+ * the panel's pixels to a unit of it - 0.625 on the 640x480 panels, 0.682
+ * on the R36S Plus's 720x720 - from the mode the port's display is in
+ * (find_crtc, panel_fit), the panel as it is seen, landscape. All 0 until a
+ * display has been found: the bar's size, the notices' pixels and the
+ * line's are made at the scale then. */
 static float          pk_s;
 static canvasfit_size pk_canvas;
 static int            pk_lw, pk_lh;
+/* The panel's lit height in mm, from the profile of the handheld the boot
+ * names (src/profile.c's plat_profile_boot, as the launcher wears it: the
+ * R36S's image on an R36S Plus, the Brick's on a Brick Pro), or this
+ * image's own; read once, in main */
+static float          pk_lit_h_mm;
 
 static int mixer = -1, jack = -1;
 static pk_levels L = { -1, -1 };     /* positions; -1 not known yet */
@@ -522,13 +528,13 @@ static void panel_fit(int lw, int lh)
 	if (lw == pk_lw && lh == pk_lh) return;
 	pk_lw = lw;
 	pk_lh = lh;
-	pk_canvas = canvasfit_for(lw, lh);
+	pk_canvas = canvasfit_for(lw, lh, pk_lit_h_mm);
 	pk_s = canvasfit_scale(pk_canvas, lw, lh);
 	osdbar_size(pk_s, &bw, &bh);
 	notices_fit();
 	O.hw = O.hh = 0;             /* the line painted again at it (hud_update) */
-	fprintf(stderr, "portkeys: the %dx%d panel, the launcher's %dx%d units at %.4f\n", lw, lh,
-	        pk_canvas.w, pk_canvas.h, pk_s);
+	fprintf(stderr, "portkeys: the %dx%d panel, %.1f mm high, the launcher's %dx%d units at %.4f\n", lw, lh,
+	        pk_lit_h_mm, pk_canvas.w, pk_canvas.h, pk_s);
 }
 
 /* The CRTC lighting the panel, its place in the card's list and its mode. */
@@ -4134,6 +4140,10 @@ int main(int argc, char **argv)
 
 	menu_code = dev_code_of(&DEV.input, IN_MENU);
 	batt_empty_mv = DEV.batt_empty_mv;
+	/* The handheld the boot names, for its glass: the launcher's canvas on
+	 * it (panel_fit) */
+	plat_profile_boot();
+	pk_lit_h_mm = plat_profile()->screen.active_h_mm;
 
 	/* --follow PID first, from launch.sh for a program MP4 plays on over
 	 * (follow_hold) */

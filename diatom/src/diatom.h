@@ -488,6 +488,10 @@ typedef struct {
 	 * it, for the settings pill over SELECT's hold (diatom_port_menu_hold):
 	 * "" its three dots, else its word (MENU, FN). Absent, the dots */
 	char menumark[8];
+	/* RUN panel_h_um=: the panel's lit height in micrometres, the
+	 * launcher's profile's (diatom_port_panel); absent, 0, the surface's
+	 * shape alone */
+	int  panel_h_um;
 	/* RUN ffspeed= and SETHOTKEYS ffspeed=: the speed the Fast Forward
 	 * hotkey (ffwd) turns on from 1x, "1.5", "2", "3" or "max"; absent or
 	 * anything else, 2x */

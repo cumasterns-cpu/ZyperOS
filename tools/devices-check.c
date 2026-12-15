@@ -54,13 +54,13 @@ static void ck(int cond, const char *what)
 
 static bool near(float a, float b) { return a - b < 0.01f && b - a < 0.01f; }
 
-/* Whether the canvas is made for a panel of this shape as it is: at least
- * the 4:3 block and at most CANVAS_W_MAX x CANVAS_H_MAX (src/canvasfit.h),
- * from a 1:1 panel to a 2:1 one, 4:3, 16:9 and 3:2 among them */
+/* Whether the canvas is made for a panel of this shape as it is: from a
+ * 1:1 panel to a 2:1 one, 4:3, 16:9 and 3:2 among them (src/canvasfit.h).
+ * The canvas a profile's glass makes at that shape is held within
+ * CANVAS_W_MAX x CANVAS_H_MAX, its shape whole, in whole() */
 static bool canvas_takes(int aw, int ah)
 {
-	return aw > 0 && ah > 0 && (long)CANVAS_H_MAX * aw >= (long)CANVAS_W * ah &&
-	       (long)CANVAS_H * aw <= (long)CANVAS_W_MAX * ah;
+	return aw > 0 && ah > 0 && aw >= ah && aw <= 2 * ah;
 }
 
 static void whole(const device_profile *p)
@@ -92,6 +92,16 @@ static void whole(const device_profile *p)
 	   p->screen.turn >= 0 && p->screen.turn < 360, what);
 	snprintf(what, sizeof what, "%s: the glass's size in millimetres", p->id);
 	ck(p->screen.active_w_mm > 0 && p->screen.active_h_mm > 0, what);
+	/* Its canvas, from its shape and its glass, within the most each way
+	 * at its own shape (the most cuts a side, never the shape) */
+	{
+		const canvasfit_size c = canvasfit_for(p->screen.aspect_w, p->screen.aspect_h, p->screen.active_h_mm);
+
+		snprintf(what, sizeof what, "%s: its %dx%d canvas within %dx%d, at its %d:%d", p->id, c.w, c.h,
+		         CANVAS_W_MAX, CANVAS_H_MAX, p->screen.aspect_w, p->screen.aspect_h);
+		ck(c.w <= CANVAS_W_MAX && c.h <= CANVAS_H_MAX &&
+		   canvasfit_shaped(c, p->screen.aspect_w, p->screen.aspect_h), what);
+	}
 	/* The card slots, stated (0 is a profile that forgot them), and the
 	 * second slot's printed name exactly where there is one (src/card2.h) */
 	snprintf(what, sizeof what, "%s: one card slot or two, stated", p->id);
@@ -1286,13 +1296,16 @@ static void choosing(void)
 }
 
 /* The canvas (src/canvas.h): at least 1024 x 768, the panel's shape on the
- * 8-unit grid; a 4:3 handheld's is the 1024 x 768 every screen was made in */
+ * 8-unit grid; a 4:3 handheld's up to 52.5 mm high is the 1024 x 768 every
+ * screen was made in, a taller glass's taller at its shape */
 static void canvas(void)
 {
-	static const struct { int aw, ah, w, h; } shapes[] = {
-		{ 4, 3, 1024, 768 }, { 16, 9, 1368, 768 }, { 3, 2, 1152, 768 }, { 1, 1, 1024, 1024 },
-		{ 5, 3, 1280, 768 }, { 16, 10, 1232, 768 }, { 5, 4, 1024, 816 }, { 0, 0, 1024, 768 },
-		{ 4, 0, 1024, 768 }, { 1, 4, 1024, CANVAS_H_MAX }, { 4, 1, CANVAS_W_MAX, 768 },
+	static const struct { int aw, ah; float mm; int w, h; } shapes[] = {
+		{ 4, 3, 0, 1024, 768 }, { 16, 9, 0, 1368, 768 }, { 3, 2, 0, 1152, 768 }, { 1, 1, 0, 1024, 1024 },
+		{ 5, 3, 0, 1280, 768 }, { 16, 10, 0, 1232, 768 }, { 5, 4, 0, 1024, 816 }, { 0, 0, 0, 1024, 768 },
+		{ 4, 0, 0, 1024, 768 }, { 1, 4, 0, 1024, CANVAS_H_MAX }, { 4, 1, 0, CANVAS_W_MAX, 768 },
+		{ 4, 3, 52.5f, 1024, 768 }, { 16, 9, 61.8f, 1624, 912 }, { 1, 1, 71.8f, 1056, 1056 },
+		{ 4, 3, 60.2f, 1184, 888 },
 	};
 	size_t i;
 	char what[96];
@@ -1302,18 +1315,19 @@ static void canvas(void)
 
 		p.screen.aspect_w = shapes[i].aw;
 		p.screen.aspect_h = shapes[i].ah;
+		p.screen.active_h_mm = shapes[i].mm;
 		canvas_init(&p);
-		snprintf(what, sizeof what, "canvas: %d:%d is %dx%d units (got %dx%d)", shapes[i].aw, shapes[i].ah,
-		         shapes[i].w, shapes[i].h, canvas_w, canvas_h);
+		snprintf(what, sizeof what, "canvas: %d:%d at %.1f mm is %dx%d units (got %dx%d)", shapes[i].aw,
+		         shapes[i].ah, shapes[i].mm, shapes[i].w, shapes[i].h, canvas_w, canvas_h);
 		ck(canvas_w == shapes[i].w && canvas_h == shapes[i].h && canvas_w % 8 == 0 && canvas_h % 8 == 0 &&
-		   canvas_w_for(shapes[i].aw, shapes[i].ah) == canvas_w, what);
+		   canvas_w_for(shapes[i].aw, shapes[i].ah, shapes[i].mm) == canvas_w, what);
 	}
 	/* The shapes a profile may have: what the canvas is made for, no more */
 	{
 		static const struct { int aw, ah; bool ok; } takes[] = {
 			{ 4, 3, true }, { 16, 9, true }, { 3, 2, true }, { 1, 1, true }, { 2, 1, true },
 			{ 16, 10, true }, { 5, 3, true }, { 5, 4, true }, { 21, 9, false }, { 3, 4, false }, { 0, 0, false },
-			{ 4, 0, false },
+			{ 4, 0, false }, { 0, 4, false },
 		};
 
 		for (i = 0; i < sizeof takes / sizeof takes[0]; i++) {
@@ -1332,11 +1346,16 @@ static void canvas(void)
 	canvas_init(&device_profile_desktop);
 	ck(canvas_w == 1024 && canvas_h == 768, "canvas: the host's desktop is 1024 x 768");
 	canvas_init(&device_profile_smartpro);
-	ck(canvas_w == 1368 && canvas_h == 768 && canvas_wide() && canvas_col_x() == 172 && canvas_row_y() == 0,
-	   "canvas: the Smart Pro's is 1368 x 768, its 4:3 block at 172, 0");
+	ck(canvas_w == 1624 && canvas_h == 912 && canvas_wide() && canvas_col_x() == 300 && canvas_row_y() == 72,
+	   "canvas: the Smart Pro's is 1624 x 912 (its 61.8 mm of glass), its 4:3 block at 300, 72");
+	canvas_init(&device_profile_smartpros);
+	ck(canvas_w == 1624 && canvas_h == 912, "canvas: the Smart Pro S's is the Smart Pro's, 1624 x 912");
 	canvas_init(&device_profile_r36splus);
-	ck(canvas_w == 1024 && canvas_h == 1024 && !canvas_wide() && canvas_col_x() == 0 && canvas_row_y() == 128,
-	   "canvas: the R36S Plus's is 1024 x 1024, its 4:3 block at 0, 128");
+	ck(canvas_w == 1056 && canvas_h == 1056 && !canvas_wide() && canvas_col_x() == 16 && canvas_row_y() == 144,
+	   "canvas: the R36S Plus's is 1056 x 1056 (its 71.8 mm of glass), its 4:3 block at 16, 144");
+	canvas_init(&device_profile_brickpro);
+	ck(canvas_w == 1184 && canvas_h == 888 && !canvas_wide() && canvas_col_x() == 80 && canvas_row_y() == 60,
+	   "canvas: the Brick Pro's is 1184 x 888 (its 60.2 mm of glass), its 4:3 block at 80, 60");
 	canvas_init(NULL);
 	ck(canvas_w == 1024 && canvas_h == 768, "canvas: no profile is 4:3");
 }
@@ -1375,6 +1394,42 @@ static void size_floor(void)
 		         d->id, mm, d->screen.active_w_mm, canvas_w, floor_mm / floor_w);
 		/* across, not divided, so a handheld at the floor is at it */
 		ck((double)d->screen.active_w_mm * floor_w >= (double)floor_mm * canvas_w, what);
+	}
+	canvas_init(NULL);
+}
+
+/* And no handheld's interface physically larger than on the R36S: the
+ * millimetres of glass a canvas unit gets up (the lit height over the
+ * canvas's height) at most CANVAS_H_UM over CANVAS_H, 52.5 mm over 768
+ * units, which src/canvasfit.h keeps by giving a taller glass a taller
+ * canvas. A larger unit showed a 4.96-inch Smart Pro's every letter 1.18
+ * times the R36S's, and six rows of MENU > System. Each handheld's figure
+ * is printed. */
+static void size_ceiling(void)
+{
+	const double most = CANVAS_H_UM / 1000.0 / CANVAS_H;
+	int i;
+	char what[300];
+
+	canvas_init(&device_profile_r36s);
+	ck(near(device_profile_r36s.screen.active_h_mm, 52.5f) && canvas_h == 768 &&
+	   CANVAS_H_UM == 52500,
+	   "size: the ceiling is the R36S's 52.5 mm of glass over its 768 canvas units");
+	printf("  size: mm of glass a canvas unit up, at most the R36S's %.5f\n", most);
+	for (i = 0; i < N_HANDHELDS; i++) {
+		const device_profile *d = HANDHELDS[i].p;
+		double mm;
+
+		canvas_init(d);
+		mm = (double)d->screen.active_h_mm / canvas_h;
+		printf("    %-10s %6.1f mm / %4d units = %.5f mm a unit (%3.0f%% of the ceiling)\n", d->id,
+		       d->screen.active_h_mm, canvas_h, mm, 100.0 * mm / most);
+		snprintf(what, sizeof what,
+		         "%s: %.5f mm of glass a canvas unit (%.1f mm over %d units), over the R36S's %.5f: its text "
+		         "and keys drawn larger than on the R36S, fewer rows (src/canvasfit.h)",
+		         d->id, mm, d->screen.active_h_mm, canvas_h, most);
+		/* up, not divided, so a handheld at the ceiling is at it */
+		ck((double)d->screen.active_h_mm * 1000.0 * CANVAS_H <= (double)CANVAS_H_UM * canvas_h + 1e-6, what);
 	}
 	canvas_init(NULL);
 }
@@ -1453,6 +1508,7 @@ int main(void)
 	choosing();
 	canvas();
 	size_floor();
+	size_ceiling();
 	if (fails) {
 		printf("devices: %d of %d checks failed\n", fails, checks);
 		return 1;

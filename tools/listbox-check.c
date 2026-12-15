@@ -5,12 +5,13 @@
  *
  * My pick in the List View lab, 2026-11-23: the art and the video at the
  * full height of the rows, the details over the media's foot. On the 4:3
- * canvas (the GKD Pixel 2, the TrimUI Brick) and the Smart Pro's 1368: eight
+ * canvas (the GKD Pixel 2, the TrimUI Brick) and a 16:9 one 768 high: eight
  * rows of 56 from y 200 to 648; the media's box beside them as tall, square
- * at 448 on 4:3 and 600 wide on the Smart Pro (a 4:3 snap's width at 448),
- * its right edge the heading's; the names in their column with 320 units
- * on 4:3; on a taller canvas (the R36S Plus's 1024 x 1024) a row more for
- * each 56 past 768, twelve, the box as tall and no wider; every shape whole
+ * at 448 on 4:3 and 600 wide on 16:9 (a 4:3 snap's width at 448), its
+ * right edge the heading's; the names in their column with 320 units on
+ * 4:3; on a taller canvas (1:1's 1024, the Smart Pro's 912, the R36S
+ * Plus's 1056, the Brick Pro's 888) a row more for each 56 past 768; every
+ * shape whole
  * in the box with its foot on the box's foot, so the details stand in one
  * place; and the details inside the box. */
 #include <math.h>
@@ -190,9 +191,17 @@ int main(void)
 {
 	printf("listbox: the List view's boxes\n");
 	canvas("the 4:3 canvas (Pixel 2, Brick)", 1024, 768, 8, 448, 320);
-	canvas("the Smart Pro's canvas", 1368, 768, 8, 600, 512);
-	/* the R36S Plus's square: four rows more, the box as tall and as wide */
-	canvas("the 1:1 canvas (R36S Plus)", 1024, 1024, 12, 448, 320);
+	canvas("a 16:9 canvas 768 high", 1368, 768, 8, 600, 512);
+	/* the Smart Pro's, which its 61.8 mm of glass makes 912 high: two rows
+	 * more, and the names the room its width adds; the Brick Pro's 4:3, its
+	 * 60.2 mm of glass, 888 high: two rows more too */
+	canvas("the Smart Pro's canvas", 1624, 912, 10, 600, 768);
+	/* a square 1024 high: four rows more, the box as tall and as wide; the
+	 * R36S Plus's, its 71.8 mm of glass, 1056: five, the box wider by its
+	 * 32 more units */
+	canvas("a 1:1 canvas 1024 high", 1024, 1024, 12, 448, 320);
+	canvas("the R36S Plus's canvas", 1056, 1056, 13, 480, 320);
+	canvas("the Brick Pro's canvas", 1184, 888, 10, 600, 328);
 	contrast();
 	printf("listbox: %s\n", failures ? "FAILED" : "all passed");
 	return failures ? 1 : 0;

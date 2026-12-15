@@ -364,9 +364,9 @@ int mp4t_cell(float px_per_unit)
 	return 0;
 }
 
-float mp4t_px_per_unit(int panel_w, int panel_h, int turn)
+float mp4t_px_per_unit(int panel_w, int panel_h, int turn, float lit_h_mm)
 {
 	const bool quarter = turn == 90 || turn == 270;
 
-	return canvasfit_surface_scale(quarter ? panel_h : panel_w, quarter ? panel_w : panel_h);
+	return canvasfit_surface_scale(quarter ? panel_h : panel_w, quarter ? panel_w : panel_h, lit_h_mm);
 }

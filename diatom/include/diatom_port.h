@@ -580,6 +580,15 @@ typedef struct {
 } diatom_hud_words;
 void diatom_port_hud_style(const diatom_hud_words *w);
 
+/* The panel's lit height in micrometres, as the launcher's profile of the
+ * handheld has it (RUN panel_h_um=), said before each game: what the
+ * launcher's units on the panel take with the surface's shape (ZyperOS's
+ * src/canvasfit.h), the size the level bar, On-Screen Stats and the notices
+ * are drawn at. 0 (an older launcher, or before any game): the shape
+ * alone. A port with no screen of its own implements this as a no-op and is
+ * correct. */
+void diatom_port_panel(int lit_h_um);
+
 /* ...and the line shown with these numbers, the pictures the core made a
  * second and the frames it emulated against the game's own rate (1 is full
  * speed; src/emumeter.h says how each is counted), until the next call; or

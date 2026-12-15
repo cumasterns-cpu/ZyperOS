@@ -227,15 +227,22 @@ never guesses, each with where it came from.
   at least 1024 x 768, wider on a wider shape and taller on a narrower one,
   1368 x 768 on 16:9, 1024 x 1024 on 1:1, any shape from 1:1 to 2:1
   (`check-devices` takes what the canvas takes; DESIGN.md 2 says where a
-  screen puts the added room). The
+  screen puts the added room); and taller at its shape where the lit height
+  is more than the R36S's 52.5 mm, so a unit is never larger on the glass
+  than the R36S's (1624 x 912 on the Smart Pro's 61.8 mm 16:9). So the lit
+  height is measured, not guessed: it sets the size of every letter. The
   aspect must be the panel's own shape: Diatom and portkeys know only the
-  panel, and make the same canvas from it (`src/canvasfit.h`, which the
+  panel, and make the same canvas from it and the same lit height (the
+  launcher sends Diatom its profile's with each game, RUN `panel_h_um=`;
+  portkeys wears the profile the boot names; `src/canvasfit.h`, which the
   launcher's copy onto the panel, Diatom's level bar, On-Screen Stats and
   notices, and portkeys all take their place and scale from;
-  `check-canvasfit` holds each profile to it). Its lit width over its
-  canvas's width is how big a unit is on the glass: `check-devices` prints
-  it for every handheld and fails one under the GKD Pixel 2's, 48.8 mm over
-  1024 units (0.0477 mm), the smallest screen ZyperOS ships; see Known gaps.
+  `check-canvasfit` holds each profile to it and gives each its row). Its
+  lit width over its canvas's width is how big a unit is on the glass:
+  `check-devices` prints it for every handheld and fails one under the GKD
+  Pixel 2's, 48.8 mm over 1024 units (0.0477 mm), the smallest screen
+  ZyperOS ships, and its lit height over its canvas's height over the
+  R36S's, 52.5 mm over 768 units (0.0684 mm); see Known gaps.
 - **Buttons as printed** (`dev_button`): every control once, its label as
   the case prints it ("FN" where the R36S's MENU says FN), its cap (round,
   pill, rocker, d-pad, shoulder, stick) and its mark (DESIGN.md 11.9). A
@@ -612,7 +619,7 @@ in [docs/building.md](building.md)). For a new handheld:
 
 | Check | What it holds |
 |---|---|
-| `check-devices` | the profile whole, its own answers, no interface smaller than the Pixel 2's, and no device by name in shared code |
+| `check-devices` | the profile whole, its own answers, no interface smaller than the Pixel 2's nor larger than the R36S's, and no device by name in shared code |
 | `check-devicegen` | `config/device/<id>.*` is what its `_build.c` says, and `config/handhelds` agrees with every other list |
 | `check-platform-hooks` | the platform layer defines every required hook |
 | `check-plastron-flavors` | the flavor files agree with the configs |
@@ -666,6 +673,10 @@ yet. Each is said here so a port does not take it for a rule.
   interface would be smaller than on any handheld ZyperOS ships. That is a
   design decision to make first (a canvas of fewer units for it, or
   layouts of its own), in the "New device" issue, not a value to lower.
+  The other way, nothing is drawn larger than on the R36S: a glass taller
+  than its 52.5 mm gets a taller canvas by the rule itself
+  (`src/canvasfit.h`), and `check-devices` fails a unit larger than its
+  0.0684 mm up.
 - **What stays by hand is facts, held per handheld.** Every check that
   poses each handheld takes its list from `config/handhelds`, the profiles
   or the builds (`tools/handhelds.py`, `src/device/handhelds.h`,

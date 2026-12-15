@@ -391,20 +391,22 @@ int main(int argc, char **argv)
 		{ "r36s r36h rgb20s g350",
 		  "the R36S, the R36H, the Powkiddy RGB20S, the BatleXP G350 and QEMU (a 640 x 480 panel, not turned)", 1024,
 		  768, 640, 480, true, false },
-		{ "r36splus", "the R36S Plus (its 1024 x 1024 canvas on a 720 x 720 panel)", 1024, 1024, 720, 720, true,
+		{ "r36splus", "the R36S Plus (its 1056 x 1056 canvas on a 720 x 720 panel)", 1056, 1056, 720, 720, true,
 		  false },
-		{ "smartpros", "the Smart Pro S (its 1368 x 768 canvas on a 720 x 1280 panel, turned)", 1368, 768, 720,
+		{ "smartpros", "the Smart Pro S (its 1624 x 912 canvas on a 720 x 1280 panel, turned)", 1624, 912, 720,
 		  1280, true, false },
 	};
 #else
 	static const sv_case cases[] = {
-		{ "smartpro", "the Smart Pro (its 1368 x 768 canvas on a 1280 x 720 panel)", 1368, 768, 1280, 720, true,
+		{ "smartpro", "the Smart Pro (its 1624 x 912 canvas on a 1280 x 720 panel)", 1624, 912, 1280, 720, true,
 		  false },
-		{ "smartpro", "the Smart Pro under CRT Curved (the picture in the frame)", 1368, 768, 1280, 720, true,
+		{ "smartpro", "the Smart Pro under CRT Curved (the picture in the frame)", 1624, 912, 1280, 720, true,
 		  true },
-		{ "brick brickpro", "the TrimUI Brick and the Brick Pro (a 1024 x 768 panel is the canvas)", 1024, 768,
-		  1024, 768, false, false },
-		{ "brick brickpro", "the TrimUI Brick and the Brick Pro under CRT Curved", 1024, 768, 1024, 768, false, true },
+		{ "brick", "the TrimUI Brick (its 1024 x 768 panel is the canvas)", 1024, 768, 1024, 768, false, false },
+		{ "brick", "the TrimUI Brick under CRT Curved", 1024, 768, 1024, 768, false, true },
+		{ "brickpro", "the Brick Pro (its 1184 x 888 canvas on a 1024 x 768 panel)", 1184, 888, 1024, 768, true,
+		  false },
+		{ "brickpro", "the Brick Pro under CRT Curved", 1184, 888, 1024, 768, true, true },
 	};
 #endif
 	SDL_Renderer *probe;

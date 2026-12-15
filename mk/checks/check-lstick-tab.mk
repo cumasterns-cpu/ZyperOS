@@ -3,7 +3,9 @@ CHECKS += check-lstick-tab
 #@ handhelds
 #| Left Stick as D-pad in the real launcher (DESIGN.md 11.76): desk mode's dummy window, started
 #| back into a game against a Diatom of the check's own, the menu up, as every handheld in
-#| config/handhelds. Where its profile has a left stick (desk's `stick l` answered: the R36S and the
+#| config/handhelds. Every handheld's Game Boy game's RUN says its glass, `panel_h_um=` its profile's
+#| lit height in micrometres (the launcher's units over the game, src/canvasfit.h). Where its
+#| profile has a left stick (desk's `stick l` answered: the R36S and the
 #| Smart Pro) a Game Boy game's RUN says `lstick=dpad` as it ships, R1, R1's Controls tab has the
 #| row right under Applies To, Right keeps This Game's Off (`lstick.GB.<file>`) and sends `SETLSTICK
 #| lstick=off` to the paused game, Left puts it back On (the key gone, `SETLSTICK lstick=dpad`),

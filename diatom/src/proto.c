@@ -360,6 +360,8 @@ static void parse_line(char *line, diatom_msg *out)
 			snprintf(out->menu, sizeof out->menu, "%s", v);
 		else if (!strcmp(field, "menumark"))
 			snprintf(out->menumark, sizeof out->menumark, "%s", v);
+		else if (!strcmp(field, "panel_h_um"))
+			out->panel_h_um = (int)strtol(v, NULL, 10);
 		else if (!strcmp(field, "layout"))
 			snprintf(out->layout, sizeof out->layout, "%s", v);
 		else if (!strcmp(field, "swap")) snprintf(out->swap, sizeof out->swap, "%s", v);

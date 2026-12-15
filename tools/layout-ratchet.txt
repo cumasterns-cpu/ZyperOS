@@ -4,7 +4,6 @@
 1 artbadge.h
 2 canvasfit.h
 3 cardart.h
-1 device/brick.c
 1 device/pixel2_levels.h
 2 device/r36s_levels.h
 2 device/usbdac_levels.h
@@ -55,5 +54,6 @@
 6 ui.c
 7 update_screen.c
 1 update_screen.h
-8 usbdrive_screen.c
+1 usbdrive_pics.h
+7 usbdrive_screen.c
 4 xfer_screen.c

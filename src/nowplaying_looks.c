@@ -761,8 +761,10 @@ static void tape_place(const npl_frame *F, tape_box *t)
 	if (t->y < top) t->y += TAPE_STEP;
 	t->kx = (float)t->w / CAS_W;
 	t->ky = (float)t->h / CAS_H;
-	/* The cell whole pixels on this panel: 8 units, or 16 on the Smart Pro */
-	u = mp4t_cell(mp4t_px_per_unit(p->screen.panel_w, p->screen.panel_h, p->screen.turn));
+	/* The cell whole pixels on this panel: 8 units, or 16; 8 where neither
+	 * is whole (the Smart Pro's, the R36S Plus's) */
+	u = mp4t_cell(mp4t_px_per_unit(p->screen.panel_w, p->screen.panel_h, p->screen.turn,
+	                               p->screen.active_h_mm));
 	pt_grid_make(&t->g, t->w, t->h, u ? u : 8);
 }
 
