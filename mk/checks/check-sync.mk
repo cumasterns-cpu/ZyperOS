@@ -14,7 +14,8 @@ CHECKS += check-sync
 #| their group, the networks only the ones a handheld lacks); the folders other devices see (one
 #| a system, the PSP's one, the states' without the library, Staggered for 30 days); two saves
 #| of one game kept newer first, the pick under the save's name and the other in the older
-#| copies, and one put back; Syncthing (a stand-in, tools/sync-fake.py) stopped for a game with no
+#| copies, and one put back; a game's save folder decided by its save, never by a cartridge's
+#| clock (`.rtc`) alone, the clock copied in with its save; Syncthing (a stand-in, tools/sync-fake.py) stopped for a game with no
 #| CPU at all, going on and scanning the game's folders as it ends, waiting under 20% off the charger,
 #| while hot and with no network, and stopped when Sync goes off; the folders shared only with the devices the player confirmed (and the
 #| handhelds a confirmed computer introduced), a pairing done only when Syncthing says so, a datagram's

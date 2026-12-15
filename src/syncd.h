@@ -240,9 +240,11 @@ long syncd_engine_pid(void);
 /* ---- a game's edges ------------------------------------------------------- */
 
 /* A game of a system whose Roms folder is `folder`: the folder its battery
- * save is in. <card>/Saves/<folder> where it is there already, or Sync
- * syncs saves (the folder made, its save copied in from Saves/ the first
- * time: src/syncsaves.h); else <card>/Saves, as always. */
+ * save is in. <card>/Saves/<folder> where its .srm is there already (a
+ * game with no .srm anywhere: its .rtc), or Sync syncs saves (the folder
+ * made, its save copied in from Saves/ the first time, its .rtc with it:
+ * src/syncsaves.h); else <card>/Saves, as always. A cartridge's clock
+ * (.rtc) alone never decides it while the game has a save. */
 void syncd_save_dir(const char *folder, const char *stem, char *out, size_t n);
 
 /* Before the start: is a newer copy of the game's save or state on its way

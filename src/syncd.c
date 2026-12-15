@@ -2293,8 +2293,9 @@ static void pass(void)
 
 /* The saves of the games in one Roms folder, and in its folders (a set
  * kept in folders, a game's discs), into its system's folder of Saves/:
- * each <game>.srm and .rtc the card has flat in Saves/ that is not there
- * yet. How many it copied. */
+ * each <game>.srm the card has flat in Saves/ that is not there yet, and
+ * its .rtc with it (over a clock alone there, which goes with no save); a
+ * .rtc with no save copied, only where there is none. How many it copied. */
 static int copy_dir_saves(const char *roms, const char *dir, int depth)
 {
 	static const char *const EXT[] = { ".srm", ".rtc" };
@@ -2308,6 +2309,7 @@ static int copy_dir_saves(const char *roms, const char *dir, int depth)
 		char stem[512];
 		const char *dot = strrchr(e->d_name, '.');
 		struct stat st;
+		bool srm_in;
 
 		if (e->d_name[0] == '.') continue;
 		if (snprintf(sub, sizeof sub, "%s/%s", roms, e->d_name) >= (int)sizeof sub) continue;
@@ -2317,13 +2319,14 @@ static int copy_dir_saves(const char *roms, const char *dir, int depth)
 		}
 		snprintf(stem, sizeof stem, "%.*s", (int)(dot && dot != e->d_name ? dot - e->d_name
 		                                                                 : (long)strlen(e->d_name)), e->d_name);
-		for (k = 0; k < 2; k++) {
+		for (k = 0, srm_in = false; k < 2; k++) {
 			if (snprintf(from, sizeof from, "%s/Saves/%s%s", P_CARD, stem, EXT[k]) >= (int)sizeof from ||
 			    snprintf(to, sizeof to, "%s/%s%s", dir, stem, EXT[k]) >= (int)sizeof to)
 				continue;
-			if (stat(from, &st) || !S_ISREG(st.st_mode) || !stat(to, &st)) continue;
+			if (stat(from, &st) || !S_ISREG(st.st_mode) || (!stat(to, &st) && !srm_in)) continue;
 			if (!made++) syncfile_mkdirs(dir);
 			if (!syncfile_copy(from, to)) fprintf(stderr, "sync: could not copy %s into %s\n", from, dir);
+			else if (k == 0) srm_in = true;
 		}
 	}
 	closedir(d);
@@ -2972,38 +2975,56 @@ static bool sync_saves(void)
 	return g.engine && g.on && (g.mask & (1u << SG_SAVES));
 }
 
+static bool there(const char *path)
+{
+	struct stat st;
+
+	return !stat(path, &st);
+}
+
 void syncd_save_dir(const char *folder, const char *stem, char *out, size_t n)
 {
-	char sys[700], file[1400], flat[1400];
-	struct stat st;
-	static const char *const ext[] = { ".srm", ".rtc" };
-	int i;
-	bool have = false;
+	char sys[700], sys_srm[1400], sys_rtc[1400], flat_srm[1400], flat_rtc[1400];
+	bool in_sys, in_flat;
 
 	snprintf(sys, sizeof sys, "%s/Saves/%s", P_CARD, folder ? folder : "");
-	for (i = 0; i < 2 && !have; i++) {
-		snprintf(file, sizeof file, "%s/%s%s", sys, stem, ext[i]);
-		have = !stat(file, &st);
+	snprintf(sys_srm, sizeof sys_srm, "%s/%s.srm", sys, stem);
+	snprintf(flat_srm, sizeof flat_srm, "%s/Saves/%s.srm", P_CARD, stem);
+	if (!folder || !*folder) {
+		snprintf(out, n, "%s/Saves", P_CARD);
+		return;
 	}
-	if (!folder || !*folder || (!have && !sync_saves())) {
+	/* The battery save says where the game's save is, never its clock
+	 * alone: Diatom writes a cartridge's clock (.rtc) on every way out of a
+	 * game that has one, saved or not, so a clock alone in the system's
+	 * folder said nothing of where the save was, and a save put in Saves/
+	 * after it was never read nor copied in. The clock decides only for a
+	 * game with no save anywhere, so a clock kept there stays its own. */
+	in_sys = there(sys_srm);
+	in_flat = !in_sys && there(flat_srm);
+	snprintf(sys_rtc, sizeof sys_rtc, "%s/%s.rtc", sys, stem);
+	if (in_sys || (!in_flat && there(sys_rtc))) {
+		snprintf(out, n, "%s", sys);
+		return;
+	}
+	if (!sync_saves()) {
 		snprintf(out, n, "%s/Saves", P_CARD);
 		return;
 	}
 	/* Its system's folder, the first time with the save the card had in
-	 * Saves/ copied in: that one stays as it was (src/syncsaves.h's rule:
-	 * nothing of the player's is moved) */
-	if (!have) {
-		syncfile_mkdirs(sys);
-		for (i = 0; i < 2; i++) {
-			snprintf(flat, sizeof flat, "%s/Saves/%s%s", P_CARD, stem, ext[i]);
-			snprintf(file, sizeof file, "%s/%s%s", sys, stem, ext[i]);
-			if (!stat(flat, &st) && !syncfile_copy(flat, file))
-				fprintf(stderr, "sync: could not copy %s into %s\n", flat, sys);
-		}
-		LOCK();
-		g.folders_dirty = true;
-		UNLOCK();
-	}
+	 * Saves/ copied in, its clock with it (over a clock alone there, which
+	 * goes with no save); a clock with no save, only where there is none.
+	 * The ones in Saves/ stay as they were (src/syncsaves.h's rule:
+	 * nothing of the player's is moved). */
+	snprintf(flat_rtc, sizeof flat_rtc, "%s/Saves/%s.rtc", P_CARD, stem);
+	syncfile_mkdirs(sys);
+	if (in_flat && !syncfile_copy(flat_srm, sys_srm))
+		fprintf(stderr, "sync: could not copy %s into %s\n", flat_srm, sys);
+	if (there(flat_rtc) && (in_flat || !there(sys_rtc)) && !syncfile_copy(flat_rtc, sys_rtc))
+		fprintf(stderr, "sync: could not copy %s into %s\n", flat_rtc, sys);
+	LOCK();
+	g.folders_dirty = true;
+	UNLOCK();
 	snprintf(out, n, "%s", sys);
 }
 

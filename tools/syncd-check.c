@@ -12,6 +12,9 @@
  *     copied into their system's folder (a game in a folder of its Roms
  *     folder's too), the ones in Saves/ left as they were; then the engine started, answering, running, and its folders
  *     sent as one change of its config, however many there are;
+ *   - a game's save folder decided by its save, never by a cartridge's
+ *     clock (.rtc) alone: Sync off, the save in Saves/; Sync on, that save
+ *     copied in with its clock; a game with no save, its clock's folder;
  *   - Add a Phone or Computer's list: the devices heard on the Wi-Fi and the
  *     ones asking to connect, by name and the first seven of their ID, not
  *     this one nor one Syncthing has; in the order first found as the list
@@ -385,6 +388,34 @@ int main(int argc, char **argv)
 	CHECK(!syncd_on() && syncd_run() == SR_OFF, "off as a card ships: nothing runs");
 	pass(&f, 200);
 	CHECK(!syncd_engine_pid(), "Sync off: no process");
+#ifndef SYNCD_CHECK_OLD
+	/* A cartridge's clock alone in its system's folder of Saves/ (Diatom
+	 * writes a .rtc on every way out of a game with a clock, saved or not)
+	 * and the game's save put in Saves/ after it: the save decides where the
+	 * game's save is, so it is the one the game reads. A game with no save
+	 * anywhere keeps its clock where it is. */
+	{
+		char p[700], want[700], sd[700];
+
+		snprintf(p, sizeof p, "%s/Saves", card);
+		mkdir(p, 0755);
+		snprintf(p, sizeof p, "%s/Saves/Game Boy Color", card);
+		mkdir(p, 0755);
+		snprintf(p, sizeof p, "%s/Saves/Game Boy Color/Pokemon Gold.rtc", card);
+		put(p, "a clock alone", 600);
+		snprintf(p, sizeof p, "%s/Saves/Pokemon Gold.srm", card);
+		put(p, "the save put in", 60);
+		syncd_save_dir("Game Boy Color", "Pokemon Gold", sd, sizeof sd);
+		snprintf(want, sizeof want, "%s/Saves", card);
+		CHECK(!strcmp(sd, want), "Sync off, a clock alone in the system's folder and the save in Saves/: "
+		      "the save's folder, got %s", sd);
+		snprintf(p, sizeof p, "%s/Saves/Pokemon Gold.srm", card);
+		unlink(p);
+		syncd_save_dir("Game Boy Color", "Pokemon Gold", sd, sizeof sd);
+		snprintf(want, sizeof want, "%s/Saves/Game Boy Color", card);
+		CHECK(!strcmp(sd, want), "a game with no save anywhere: its clock's folder, got %s", sd);
+	}
+#endif
 
 	/* A save the card had, flat in Saves/, for a game of the system */
 	{
@@ -457,6 +488,27 @@ int main(int argc, char **argv)
 	for (i = 0; i < 200 && !syncd_ready(); i++) pass(&f, 50);
 	pid = syncd_engine_pid();
 	CHECK(syncd_ready() && pid > 0 && state_of(pid) != 'T', "on with a network: started and answering (pid %ld)", pid);
+#ifndef SYNCD_CHECK_OLD
+	/* Sync on: the save put in Saves/ after a clock alone in the system's
+	 * folder is copied in, its clock with it over the one alone */
+	{
+		char p[700], want[700], sd[700];
+
+		snprintf(p, sizeof p, "%s/Saves/Pokemon Gold.srm", card);
+		put(p, "the save put in", 60);
+		snprintf(p, sizeof p, "%s/Saves/Pokemon Gold.rtc", card);
+		put(p, "its clock", 60);
+		syncd_save_dir("Game Boy Color", "Pokemon Gold", sd, sizeof sd);
+		snprintf(want, sizeof want, "%s/Saves/Game Boy Color", card);
+		snprintf(p, sizeof p, "%s/Saves/Game Boy Color/Pokemon Gold.srm", card);
+		CHECK(!strcmp(sd, want) && holds(p, "the save put in"),
+		      "Sync on, a clock alone in the system's folder: the save put in Saves/ copied in and read");
+		snprintf(p, sizeof p, "%s/Saves/Game Boy Color/Pokemon Gold.rtc", card);
+		CHECK(holds(p, "its clock"), "its clock with it, over the one alone");
+		snprintf(p, sizeof p, "%s/Saves/Pokemon Gold.srm", card);
+		CHECK(holds(p, "the save put in"), "and the one in Saves/ left as it was");
+	}
+#endif
 	for (i = 0; i < 100 && !log_count("PUT /rest/config/folders", "zyperos-states"); i++) pass(&f, 50);
 	pass(&f, 1200);
 	CHECK(log_has("PATCH /rest/config/options") && log_count("PUT /rest/config/folders", "zyperos-states"),
