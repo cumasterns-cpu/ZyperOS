@@ -4,8 +4,8 @@
 # which a computer reads.
 #
 # The files are made with the image, at their full size and filled with
-# newlines: zylog/1-steps.txt, 1-dmesg.txt and 1-end.txt for the first start,
-# 2-* for the next (the first start's are kept). This writes into them
+# newlines: zylog/1-steps.txt, 1-dmesg.txt, 1-end.txt and 1-hw.txt for the
+# first start, 2-* for the next (the first start's are kept). This writes into them
 # straight through the partition's device, at their place on it
 # (/usr/lib/zyperos/zylog.conf: the name, its first sector, its size), and
 # syncs. So the FAT is never mounted to write, nothing in it but those files'
@@ -19,7 +19,10 @@
 #                        restart and a power-off (U-Boot's diag-reset.txt)
 #   zylog begin          after the mounts: the files, every 3 s for 3 min:
 #                        the steps, the kernel's log; every 30 s and at the
-#                        end, the system's state
+#                        end, the system's state and its hardware (hw.txt:
+#                        the drivers bound and the devices still waiting,
+#                        the panel, the keys pressed, sound, Wi-Fi, the
+#                        battery), for a start that gets that far
 CONF=/usr/lib/zyperos/zylog.conf
 DEV=/dev/mmcblk0p1
 W=/tmp/zylog
@@ -79,6 +82,70 @@ state() {
 	done
 }
 
+# Each input device's events, from the moment it is there, for hw()'s count
+# of the keys pressed (a device the launcher grabs shows none: its interrupts
+# still count in /proc/interrupts)
+listen() {
+	for e in /dev/input/event*; do
+		[ -c "$e" ] && [ ! -f $W/ev.${e##*/} ] || continue
+		cat "$e" > $W/ev.${e##*/} 2> /dev/null &
+	done
+}
+
+hw() {
+	echo "== uptime"; cat /proc/uptime
+	grep -q ' /sys/kernel/debug ' /proc/mounts || mount -t debugfs debugfs /sys/kernel/debug 2> /dev/null
+	echo "== drivers bound (platform)"
+	for d in /sys/bus/platform/drivers/*; do
+		l=$(ls $d 2> /dev/null | grep -v -x -e bind -e unbind -e uevent -e module -e new_id -e remove_id | tr '\n' ' ')
+		[ -n "$l" ] && echo "${d##*/}: $l"
+	done
+	echo "== drivers bound (i2c)"
+	for d in /sys/bus/i2c/devices/*; do echo "${d##*/} $(cat $d/name 2> /dev/null) -> $(basename "$(readlink $d/driver)" 2> /dev/null)"; done
+	echo "== devices_deferred"; cat /sys/kernel/debug/devices_deferred 2>&1
+	echo "== modules"; cat /proc/modules 2>&1
+	echo "== mmc"; for h in /sys/class/mmc_host/*; do echo "$h: $(ls $h | grep : | tr '\n' ' ')"; cat /sys/kernel/debug/${h##*/}/ios 2> /dev/null; done
+	echo "== panel: drm"
+	for c in /sys/class/drm/card*-*; do echo "$c $(cat $c/status $c/enabled $c/dpms 2> /dev/null | tr '\n' ' ') $(head -1 $c/modes 2> /dev/null)"; done
+	echo "== panel: backlight"; for b in /sys/class/backlight/*; do echo "$b $(cat $b/brightness $b/actual_brightness $b/bl_power 2> /dev/null | tr '\n' ' ')"; done
+	echo "== panel: framebuffers"; cat /proc/fb 2>&1; for f in /sys/class/graphics/fb*; do echo "$f $(cat $f/virtual_size $f/name 2> /dev/null | tr '\n' ' ')"; done
+	echo "== input devices"; cat /proc/bus/input/devices 2>&1
+	echo "== keys pressed (type 1 = key, value 1 = down), by device and code"
+	for f in $W/ev.*; do
+		[ -f "$f" ] || continue
+		n=${f##*/ev.}
+		echo "-- $n $(cat /sys/class/input/$n/device/name 2> /dev/null): $(wc -c < $f) bytes"
+		od -An -v -tu2 -w24 $f 2> /dev/null | awk '$9 == 1 && $11 == 1 {k[$10]++} END {for (c in k) printf " code %d x%d", c, k[c]; print ""}'
+	done
+	echo "== interrupts"; cat /proc/interrupts 2>&1
+	echo "== sound"; cat /proc/asound/cards /proc/asound/pcm 2>&1
+	for s in /proc/asound/card*/pcm*p/sub0/status; do echo "$s: $(cat $s 2> /dev/null | head -1)"; done
+	echo "== wifi and network"
+	for n in /sys/class/net/*; do echo "${n##*/} $(cat $n/operstate $n/address 2> /dev/null | tr '\n' ' ')"; done
+	cat /proc/net/wireless 2>&1
+	for r in /sys/class/rfkill/*; do echo "$r $(cat $r/name $r/type $r/state $r/soft $r/hard 2> /dev/null | tr '\n' ' ')"; done
+	ip addr 2>&1
+	wpa_cli -i wlan0 status 2>&1 | head -20
+	echo "== battery and power"
+	for p in /sys/class/power_supply/*; do echo "-- $p"; cat $p/uevent 2>&1; done
+	echo "== thermal"; for t in /sys/class/thermal/thermal_zone*; do echo "$t $(cat $t/type $t/temp 2> /dev/null | tr '\n' ' ')"; done
+	echo "== regulators (name state microvolts users)"
+	for r in /sys/class/regulator/*; do echo "${r##*/} $(cat $r/name $r/state $r/microvolts $r/num_users 2> /dev/null | tr '\n' ' ')"; done
+	echo "== the PIOs' I/O levels (main 0x2000380 select, 0x2000388 found; R 0x7022340, 0x7022348): a bit set found = 1.8 V, bank A = bit 0, K = bit 10"
+	for a in 0x2000380 0x2000388 0x7022340 0x7022348; do echo "$a $(devmem $a 32 2>&1)"; done
+	echo "== the CPUs' second PMIC on the PMIC's bus (i2c 6): AXP1530 0x36, TCS4838 0x41, SY8827G 0x60, register 0 read"
+	for a in 0x36 0x41 0x60; do echo "$a $(i2cget -f -y 6 $a 0x00 2>&1)"; done
+	echo "== cpufreq"
+	for c in /sys/devices/system/cpu/cpu[0-9]*; do echo "${c##*/} online=$(cat $c/online 2> /dev/null) policy=$(basename "$(readlink $c/cpufreq)" 2> /dev/null)"; done
+	for p in /sys/devices/system/cpu/cpufreq/policy*; do
+		echo "-- $p: cpus $(cat $p/affected_cpus) now $(cat $p/scaling_cur_freq) hw $(cat $p/cpuinfo_cur_freq 2> /dev/null) min $(cat $p/scaling_min_freq) max $(cat $p/scaling_max_freq) governor $(cat $p/scaling_governor)"
+		echo "   steps: $(cat $p/scaling_available_frequencies 2> /dev/null)"
+	done
+	cat /sys/kernel/debug/clk/clk_summary 2> /dev/null | grep -i -E "cpu|pll-cpu|dsu" | head -20
+	echo "== gpio"; cat /sys/kernel/debug/gpio 2>&1
+	echo "== pinmux"; for p in /sys/kernel/debug/pinctrl/*/pinmux-pins; do echo "-- $p"; grep -v UNCLAIMED $p 2>&1; done
+}
+
 begin() {
 	mkdir -p $W
 	[ -b $DEV ] && [ -r $CONF ] || { say "no $DEV or $CONF: no log on the card"; return; }
@@ -91,9 +158,12 @@ begin() {
 			dmesg > $W/dmesg 2>&1
 			put dmesg.txt $W/dmesg
 			put steps.txt $W/steps
+			listen
 			if [ $(( i % 10 )) = 0 ]; then
 				state > $W/end 2>&1
 				put end.txt $W/end
+				hw > $W/hw 2>&1
+				put hw.txt $W/hw
 			fi
 			sleep 3
 			i=$(( i + 1 ))
@@ -101,6 +171,8 @@ begin() {
 		say "end: 3 min"
 		state > $W/end 2>&1
 		put end.txt $W/end
+		hw > $W/hw 2>&1
+		put hw.txt $W/hw
 		dmesg > $W/dmesg 2>&1
 		put dmesg.txt $W/dmesg
 		put steps.txt $W/steps
