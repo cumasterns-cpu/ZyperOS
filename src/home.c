@@ -4,7 +4,7 @@
 #include "design.h"
 #include "ds/focus.h"
 #include "focusgeo.h"
-#include "keyrepeat.h"   /* repeat_stage: a held step growing */
+#include "keyrepeat.h"   /* repeat_paced: the Grid's glides as short as its rows held */
 #include "look.h"
 #include "ds/layout.h"   /* DS_HINT_*: a hint's glyph and the gap to its word */
 #include "platform.h"    /* ZYPEROS_SCREEN_W: the stage's middle and right */
@@ -195,23 +195,6 @@ int home_letter_jump(const unsigned char *keys, int count, int cursor, int dir)
     start = p;
     while (start > 0 && keys[start - 1] == keys[p]) start--;
     return start;
-}
-int home_letter_held(const unsigned char *keys, int count, int cursor, int dir)
-{
-    int to = home_letter_jump(keys, count, cursor, dir);
-    return (dir > 0 && to < cursor) || (dir < 0 && to > cursor) ? cursor : to;
-}
-int home_held_step(const unsigned char *keys, int count, int cursor, int dir, unsigned held_ms)
-{
-    int times = 1 << repeat_stage(held_ms), to = cursor, i;
-
-    if (count <= 0) return 0;
-    if (!keys) {
-        to = cursor + (dir > 0 ? 1 : -1) * HOME_HELD_ROWS * times;
-        return to < 0 ? 0 : to >= count ? count - 1 : to;
-    }
-    for (i = 0; i < times; i++) to = home_letter_held(keys, count, to, dir);
-    return to;
 }
 bool home_song_update(home_song *song, bool active, bool paused, const char *title)
 {
@@ -1052,6 +1035,13 @@ static float hg_eased(float from, float to, uint32_t since, int ms)
     return k >= 1 ? to : from + (to - from) * ds_out(k);
 }
 
+/* How far into its glides the Grid is at `now`, as at the one pace: a
+ * move made on a quicker repeat glides as much quicker (repeat_paced) */
+static uint32_t hg_since(const home *h, uint32_t now)
+{
+    return repeat_paced(now - h->grid_moved, h->grid_every);
+}
+
 /* The cursor moved: the window glides in ms.move, the focus in ms.quick,
  * from where they are; a jump of more than a row shows where it lands with a
  * short glide, as the shelf's do. A grid of another shape (the systems
@@ -1075,15 +1065,16 @@ static void hg_follow(home *h, const gh_geom *g, int cursor, uint32_t now)
         h->grid_fx = (float)x;
         h->grid_fy = (float)y;
         h->grid_moved = now - DS_MS_MOVE;
+        h->grid_every = 0;
         h->grid_w.n = 0;
         return;
     }
     if (h->grid_cursor == cursor) return;
-    ds_focus_weights_move(&h->grid_w, h->grid_cursor, now - h->grid_moved);
+    ds_focus_weights_move(&h->grid_w, h->grid_cursor, hg_since(h, now));
     gh_cell(g, h->grid_cursor, &px, &py);
-    top = hg_eased(h->grid_top_from, h->grid_top_to, now - h->grid_moved, DS_MS_MOVE);
-    fx = hg_eased(h->grid_fx, (float)px, now - h->grid_moved, DS_MS_QUICK);
-    fy = hg_eased(h->grid_fy, (float)py, now - h->grid_moved, DS_MS_QUICK);
+    top = hg_eased(h->grid_top_from, h->grid_top_to, hg_since(h, now), DS_MS_MOVE);
+    fx = hg_eased(h->grid_fx, (float)px, hg_since(h, now), DS_MS_QUICK);
+    fy = hg_eased(h->grid_fy, (float)py, hg_since(h, now), DS_MS_QUICK);
     h->grid_top_to = (float)hg_window(g, cursor, (int)lroundf(h->grid_top_to));
     h->grid_top_from = top;
     h->grid_fx = fx;
@@ -1097,6 +1088,7 @@ static void hg_follow(home *h, const gh_geom *g, int cursor, uint32_t now)
     }
     h->grid_cursor = cursor;
     h->grid_moved = now;
+    h->grid_every = h->held_every;
 }
 
 /* The systems changed under the grid (one turned off or on in MENU > Display
@@ -1243,15 +1235,15 @@ static uint32_t home_grid_draw(home *h, SDL_Renderer *r, const home_item *items,
     hg_glide_note(h, items, n, now);
     hg_follow(h, &g, cursor, now);
     gliding = hg_glide_at(h, now, &k, &fade);
-    top = hg_eased(h->grid_top_from, h->grid_top_to, now - h->grid_moved, DS_MS_MOVE);
+    top = hg_eased(h->grid_top_from, h->grid_top_to, hg_since(h, now), DS_MS_MOVE);
     {
         int x, y;
 
         gh_cell(&g, cursor, &x, &y);
-        fx = hg_eased(h->grid_fx, (float)x, now - h->grid_moved, DS_MS_QUICK);
-        fy = hg_eased(h->grid_fy, (float)y, now - h->grid_moved, DS_MS_QUICK);
+        fx = hg_eased(h->grid_fx, (float)x, hg_since(h, now), DS_MS_QUICK);
+        fy = hg_eased(h->grid_fy, (float)y, hg_since(h, now), DS_MS_QUICK);
     }
-    if (now - h->grid_moved < DS_MS_MOVE || (gliding && !h->grid_held)) *wait = 0;
+    if (hg_since(h, now) < DS_MS_MOVE || (gliding && !h->grid_held)) *wait = 0;
 
     /* Each tile where it is now: its cell, or on its way there from the
      * grid drawn before */
@@ -1302,7 +1294,7 @@ static uint32_t home_grid_draw(home *h, SDL_Renderer *r, const home_item *items,
 
         if (at[i].y >= clip.y + clip.h || at[i].y + at[i].ch <= clip.y) continue;
         hg_tile(h, r, &items[i], name, label, g.box, at[i].x, at[i].y, at[i].s, at[i].cw,
-                i == cursor, gliding ? (i == cursor ? 1.0f : 0.0f) : ds_focus_weight(&h->grid_w, i, cursor, now - h->grid_moved),
+                i == cursor, gliding ? (i == cursor ? 1.0f : 0.0f) : ds_focus_weight(&h->grid_w, i, cursor, hg_since(h, now)),
                 &marks, alpha, phase, wait);
     }
     hg_focus(h, r, &focus, (float)g.still, g.box, &marks, true, NULL);

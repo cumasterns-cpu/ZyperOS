@@ -637,14 +637,19 @@ int in_repeat_axis_even(in_state *st, in_button neg, in_button pos)
 	return p ? 1 : n ? -1 : 0;
 }
 
-unsigned in_glide_ms(const in_state *st, unsigned ms)
+unsigned in_held_every(const in_state *st)
 {
 	unsigned every = 0;
 
 	if (st->down[IN_UP] && st->repeat_every[IN_UP]) every = st->repeat_every[IN_UP];
 	if (st->down[IN_DOWN] && st->repeat_every[IN_DOWN] && (!every || st->repeat_every[IN_DOWN] < every))
 		every = st->repeat_every[IN_DOWN];
-	return repeat_glide(ms, every);
+	return every;
+}
+
+unsigned in_glide_ms(const in_state *st, unsigned ms)
+{
+	return repeat_glide(ms, in_held_every(st));
 }
 
 /* Whether the last game ended because the player hit power rather than because

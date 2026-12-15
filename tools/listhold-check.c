@@ -2,7 +2,11 @@
  * held (src/keyrepeat.h's repeat_list_rate, in_repeat's clock through
  * repeat_take), stops at the end with the edge sound once, starts slow again
  * after a let-go, and the focus fill and the list's give keep up with it at
- * every pace (repeat_glide). The game lists keep the one pace.
+ * every pace (repeat_glide). The game lists too: a shelf's List and Grid,
+ * the home's Grid and Storage's list glide from where they are on each step,
+ * timed from its start (repeat_paced), and keep up as much. A jump along a
+ * row keeps the one pace (in_repeat_even). The real launcher's lists held
+ * are check-listhold-games (tools/listhold-games-check.py).
  *
  * A hold is walked a frame at a time, at 60 frames a second and slower, as
  * the launcher reads it: one in_repeat a frame, the step on a list
@@ -160,9 +164,10 @@ int main(void)
 	ok = 1;
 	for (i = 1; i < b.n; i++)
 		if (b.every[i] != REPEAT_RATE_MS) ok = 0;
-	ck(ok && b.n > 50, "the one pace (in_repeat_even, the game lists) keeps REPEAT_RATE_MS however long it is held");
+	ck(ok && b.n > 50, "the one pace (in_repeat_even: a jump along a row, the keyboard's grid) keeps REPEAT_RATE_MS "
+	   "however long it is held");
 	{
-		/* in_repeat as it was, the game lists' clock: 300 ms, then 90 */
+		/* in_repeat as it was before lists sped up: 300 ms, then 90 */
 		unsigned last = 0, k, n = 0, same = 1;
 
 		for (k = 1; 100000 + k * 1000u / 60 - 100000 <= 6000; k++) {
@@ -258,9 +263,90 @@ int main(void)
 	}
 
 	printf("the game lists:\n");
-	ck(file_has("src/shelf_keys.c", "in_repeat(") == 0 && file_has("src/shelf_keys.c", "in_repeat_axis(") == 0 &&
-	   file_has("src/shelf_keys.c", "in_repeat_even(") == 1,
-	   "the home and the shelf read the one pace only (src/shelf_keys.c: in_repeat_even)");
+	{
+		/* repeat_paced is repeat_glide timed from the glide's start: the
+		 * same place at every moment, for move and quick, at every pace,
+		 * to the ms (`worst`: the most apart, in ms of the glide's own) */
+		static const unsigned MS[] = { DS_MS_QUICK, DS_MS_MOVE }, EV[] = { 0, 30, 50, 90, 120 };
+		float worst = 0.0f;
+		size_t m, e;
+
+		for (m = 0; m < 2; m++)
+			for (e = 0; e < sizeof EV / sizeof EV[0]; e++)
+				for (t = 0; t < 400; t++) {
+					/* repeat_glide's length before it is cut to whole ms */
+					float g = EV[e] && EV[e] < REPEAT_RATE_MS ? (float)MS[m] * EV[e] / REPEAT_RATE_MS
+					                                          : (float)MS[m];
+					float off = fabsf((float)repeat_paced(t, EV[e]) - (float)t * MS[m] / g);
+
+					if (g - repeat_glide(MS[m], EV[e]) >= 1.0f) off = 99.0f;
+					if (off > worst) worst = off;
+				}
+		snprintf(what, sizeof what, "repeat_paced places a glide where repeat_glide does (%.2f ms apart at most)", worst);
+		ck(worst < 1.0f, what);
+		ck(repeat_paced(1234, 0) == 1234 && repeat_paced(1234, REPEAT_RATE_MS) == 1234 &&
+		   repeat_paced(100, 30) == 300 && repeat_paced(0xfffffff0u, 30) == 0xffffffffu,
+		   "a press and the first pace keep the glide's own time, and a long rest never wraps round");
+	}
+	{
+		/* The shelf's List and Grid and the home's Grid (src/gamelist.c,
+		 * gamegrid.c, home.c): on a step the plate glides in **move** from
+		 * where it is to its new row, its clock from the step. Held 6 s
+		 * down a long list at 60 frames a second: before each next step it
+		 * is as near its row at the top pace as at the first */
+		static const unsigned FPS[] = { 60, 30 };
+		size_t f;
+
+		for (f = 0; f < 2; f++) {
+			float late[2][2] = { { 0 } };   /* [paced][first pace, top pace] */
+			int paced;
+
+			for (paced = 0; paced < 2; paced++) {
+				unsigned last = 0, every = 0, k, moved = 0, kept = 0;
+				float from = 0, to = 0;
+
+				for (k = 0;; k++) {
+					unsigned now = 100000 + k * 1000u / FPS[f], since;
+					int fresh = k == 0;
+					float at;
+
+					if (now - 100000 > 6000) break;
+					if (!fresh && !repeat_take(now, 100000, &last, &every, 1)) continue;
+					since = paced ? repeat_paced(now - 1 - moved, kept) : now - 1 - moved;
+					at = from + (to - from) * ds_out((float)since / DS_MS_MOVE);
+					if (!fresh) {
+						int top = now - 100000 > REPEAT_FASTEST_MS + 200;
+						float off = fabsf(at - to);
+
+						if (now - 100000 < REPEAT_FASTER_MS || top)
+							if (off > late[paced][top]) late[paced][top] = off;
+					}
+					from = at;
+					to += 1.0f;
+					moved = now;
+					kept = paced && !fresh ? every : 0;
+				}
+			}
+			snprintf(what, sizeof what, "at %u frames a second a game list's plate is as near its row before each "
+			         "step at the top pace as at the first (%.2f against %.2f of a row)",
+			         FPS[f], late[1][1], late[1][0]);
+			ck(late[1][1] <= late[1][0] + 0.02f, what);
+			snprintf(what, sizeof what, "and in move unshortened it would trail at the top pace (%.2f of a row)",
+			         late[0][1]);
+			ck(late[0][1] > late[0][0] + 0.2f, what);
+		}
+	}
+	ck(file_has("src/shelf_keys.c", "in_repeat(&a->in, back)") == 1 &&
+	   file_has("src/shelf_keys.c", "in_repeat(&a->in, IN_DOWN)") == 1 &&
+	   file_has("src/shelf_keys.c", "in_repeat_axis(&a->in, IN_UP, IN_DOWN)") == 1,
+	   "the shelf's List and Grid and the home's Grid step on a list's clock (src/shelf_keys.c: in_repeat)");
+	ck(file_has("src/shelf_keys.c", "in_repeat_axis_even(&a->in, IN_UP, IN_DOWN)") == 1 &&
+	   file_has("src/shelf_keys.c", "in_repeat_even(&a->in, jdn)") == 1,
+	   "the home's row and the cover row jump a group or a letter at the one pace (in_repeat_even)");
+	ck(file_has("src/storage_screen.c", "in_repeat(&a->in, IN_UP)") == 1 &&
+	   file_has("src/storage_screen.c", "in_repeat_even(") == 0 &&
+	   file_has("src/home.h", "home_held_step") == 0,
+	   "Storage's list steps a row on a list's clock, as every list, and goes no further on a hold");
 
 	if (fails) {
 		printf("listhold: %d failed\n", fails);

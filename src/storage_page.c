@@ -7,6 +7,7 @@
 #include "ds/flex.h"     /* the list's room, laid out by rules */
 
 #include "design.h"
+#include "keyrepeat.h"   /* repeat_paced: a held list's glide */
 #include "platform.h"
 #include "theme.h"
 #include "ui.h"
@@ -162,6 +163,13 @@ static unsigned now_since(unsigned now, unsigned t)
 	return now >= t ? now - t : 0;
 }
 
+/* How far into its glide the list is at `now`, as at the one pace: a move
+ * made on a quicker repeat glides as much quicker (repeat_paced) */
+static unsigned sp_since(const sp_motion *m, unsigned now)
+{
+	return repeat_paced(now_since(now, m->t0), m->every);
+}
+
 static float glide(float from, float to, unsigned t)
 {
 	float k = t >= DS_MS_QUICK ? 1.0f : ds_out((float)t / DS_MS_QUICK);
@@ -202,15 +210,17 @@ static void follow(const sp_page *p, sp_motion *m, unsigned now)
 		m->fill_from = m->fill_to = y;
 		m->top_from = m->top_to = top;
 		m->t0 = 0;
+		m->every = 0;
 		m->sel_at = now;
 	} else {
-		unsigned t = now_since(now, m->t0);
+		unsigned t = sp_since(m, now);
 
 		m->fill_from = glide(m->fill_from, m->fill_to, t);
 		m->top_from = glide(m->top_from, m->top_to, t);
 		m->fill_to = y;
 		m->top_to = top;
 		m->t0 = now;
+		m->every = p->every;
 		if (m->sel != p->sel) m->sel_at = now;
 	}
 	m->sel = p->sel;
@@ -219,7 +229,7 @@ static void follow(const sp_page *p, sp_motion *m, unsigned now)
 
 bool sp_moving(const sp_motion *m, unsigned now)
 {
-	return m->ready && now_since(now, m->t0) < DS_MS_QUICK;
+	return m->ready && sp_since(m, now) < DS_MS_QUICK;
 }
 
 /* ---- the bar --------------------------------------------------------------- */
@@ -628,7 +638,7 @@ void sp_draw(SDL_Renderer *r, const sp_page *p, sp_motion *m, unsigned now)
 		bool had = SDL_RenderIsClipEnabled(r);
 
 		follow(p, m, now);
-		t = (float)now_since(now, m->t0);
+		t = (float)sp_since(m, now);
 		fill = glide(m->fill_from, m->fill_to, (unsigned)t);
 		top = glide(m->top_from, m->top_to, (unsigned)t);
 		if (had) SDL_RenderGetClipRect(r, &was);
