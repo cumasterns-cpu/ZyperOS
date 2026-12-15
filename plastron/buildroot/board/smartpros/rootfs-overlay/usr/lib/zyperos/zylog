@@ -21,8 +21,11 @@
 #                        the steps, the kernel's log; every 30 s and at the
 #                        end, the system's state and its hardware (hw.txt:
 #                        the drivers bound and the devices still waiting,
-#                        the panel, the keys pressed, sound, Wi-Fi, the
-#                        battery), for a start that gets that far
+#                        the panel, how often each key and axis was used,
+#                        sound, Wi-Fi, the battery), for a start that gets
+#                        that far. Its files under /tmp/zylog are the
+#                        owner's alone, and go at the end
+umask 077
 CONF=/usr/lib/zyperos/zylog.conf
 DEV=/dev/mmcblk0p1
 W=/tmp/zylog
@@ -82,13 +85,24 @@ state() {
 	done
 }
 
-# Each input device's events, from the moment it is there, for hw()'s count
-# of the keys pressed (a device the launcher grabs shows none: its interrupts
-# still count in /proc/interrupts)
+# Each input device's key and axis use, from the moment it is there to the
+# end of the window (left: its seconds), for hw(): only how many times each
+# key went down and how many moves each axis made, written once at the end.
+# No event is kept, and no order or time, so nothing typed can be rebuilt
 listen() {
 	for e in /dev/input/event*; do
-		[ -c "$e" ] && [ ! -f $W/ev.${e##*/} ] || continue
-		cat "$e" > $W/ev.${e##*/} 2> /dev/null &
+		n=${e##*/}
+		[ -c "$e" ] && [ ! -f $W/keys.$n ] || continue
+		: > $W/keys.$n
+		timeout $1 od -An -v -tu2 -w24 "$e" 2> /dev/null | awk -v f=$W/keys.$n '
+			$9 == 1 && $11 == 1 {k[$10]++}
+			$9 == 3 {a[$10]++}
+			END {
+				s = ""
+				for (c in k) s = s " key " c " x" k[c]
+				for (c in a) s = s " axis " c " x" a[c]
+				print (s == "" ? " nothing" : s) > f
+			}' &
 	done
 }
 
@@ -110,12 +124,11 @@ hw() {
 	echo "== panel: backlight"; for b in /sys/class/backlight/*; do echo "$b $(cat $b/brightness $b/actual_brightness $b/bl_power 2> /dev/null | tr '\n' ' ')"; done
 	echo "== panel: framebuffers"; cat /proc/fb 2>&1; for f in /sys/class/graphics/fb*; do echo "$f $(cat $f/virtual_size $f/name 2> /dev/null | tr '\n' ' ')"; done
 	echo "== input devices"; cat /proc/bus/input/devices 2>&1
-	echo "== keys pressed (type 1 = key, value 1 = down), by device and code"
-	for f in $W/ev.*; do
+	echo "== keys and axes used in the window, by device (key CODE xDOWNS, axis CODE xMOVES; written at its end)"
+	for f in $W/keys.*; do
 		[ -f "$f" ] || continue
-		n=${f##*/ev.}
-		echo "-- $n $(cat /sys/class/input/$n/device/name 2> /dev/null): $(wc -c < $f) bytes"
-		od -An -v -tu2 -w24 $f 2> /dev/null | awk '$9 == 1 && $11 == 1 {k[$10]++} END {for (c in k) printf " code %d x%d", c, k[c]; print ""}'
+		n=${f##*/keys.}
+		echo "$n $(cat /sys/class/input/$n/device/name 2> /dev/null):$(cat $f)"
 	done
 	echo "== interrupts"; cat /proc/interrupts 2>&1
 	echo "== sound"; cat /proc/asound/cards /proc/asound/pcm 2>&1
@@ -155,10 +168,10 @@ begin() {
 	(
 		i=0
 		while [ $i -lt 120 ]; do
+			listen $(( (120 - i) * 3 ))
 			dmesg > $W/dmesg 2>&1
 			put dmesg.txt $W/dmesg
 			put steps.txt $W/steps
-			listen
 			if [ $(( i % 10 )) = 0 ]; then
 				state > $W/end 2>&1
 				put end.txt $W/end
@@ -168,6 +181,8 @@ begin() {
 			sleep 3
 			i=$(( i + 1 ))
 		done
+		# The readers end with the window; their counts are written then
+		wait
 		say "end: 6 min"
 		state > $W/end 2>&1
 		put end.txt $W/end
@@ -176,6 +191,7 @@ begin() {
 		dmesg > $W/dmesg 2>&1
 		put dmesg.txt $W/dmesg
 		put steps.txt $W/steps
+		rm -f $W/keys.* $W/dmesg $W/end $W/hw $W/out
 	) < /dev/null > /dev/null 2>&1 &
 }
 
