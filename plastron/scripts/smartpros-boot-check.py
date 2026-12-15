@@ -39,6 +39,15 @@ lights: when that fails, the handheld stays dark, as if it had not turned on.
    image's boot partition has the initramfs's code (its "Initramfs unpacking
    failed" line, there with BLK_DEV_INITRD alone); the defconfig without it
    fails.
+7. The main pin controller probes: no gpio-hog in the board's dts.
+   gpiochip_add_data() sets a hog up itself, through the pin controller's
+   GPIO ranges, and the BSP's pinctrl-sunxi.c adds those only after it
+   returns, so a hog defers the controller's probe for good, and nothing on
+   its pins probes: no SD host, no microSD, no root. A line held high or low
+   is a fixed regulator instead (the pads' and the LEDs' power), unless a
+   kernel patch has pinctrl-sunxi.c add its ranges from the chip's
+   of_gpio_ranges_fallback, which gpiolib calls before the hogs. The dts with
+   a hog added fails.
 
 Host Python, no device."""
 import lzma
@@ -55,6 +64,9 @@ GENIMAGE = os.path.join(BOARD, 'genimage.cfg')
 KCONFIG = os.path.join(BOARD, 'linux', 'smartpros_defconfig')
 BOOTSLOT = os.path.join(BOARD, 'boot-slot.cmd')
 UNPACK = b'Initramfs unpacking failed'
+DTS = os.path.join(BOARD, 'dts', 'sun55iw3p1-trimui-smartpros.dts')
+KPATCHES = os.path.join(BOARD, 'linux', 'patches')
+PINCTRL = 'bsp/drivers/pinctrl/pinctrl-sunxi.c'
 
 # Mainline's A523 boards' LPDDR4 values (radxa-cubie-a5e_defconfig,
 # avaota-a1_defconfig); TPR2 at its default, 0
@@ -202,6 +214,21 @@ def initrd_problems(kconfig, bootslot):
         if re.search(r'^# CONFIG_RD_GZIP is not set$', kconfig, re.M):
             probs.append('the initramfs is gzip, the defconfig turns CONFIG_RD_GZIP off')
     return probs
+
+
+def hog_problems(dts, patches):
+    """patches: {name: text} of the kernel's patches"""
+    if not re.search(r'^\s*gpio-hog;', dts, re.M):
+        return []
+    for text in patches.values():
+        hunks = text.split('+++ b/')[1:]
+        for h in hunks:
+            if h.startswith(PINCTRL + '\n') and \
+               re.search(r'^\+\s*pctl->chip->of_gpio_ranges_fallback = \w+;$', h, re.M) and \
+               re.search(r'^-\s*ret = gpiochip_add_pin_range\(pctl->chip,', h, re.M):
+                return []
+    return ['the dts has gpio-hog lines, and no kernel patch has %s add its GPIO ranges from '
+            'of_gpio_ranges_fallback (before the hogs) instead of after gpiochip_add_data()' % PINCTRL]
 
 
 def fat_file(part, path):
@@ -381,6 +408,20 @@ def main():
           ('' if not probs else ': ' + '; '.join(probs)))
     check(initrd_problems(kconfig.replace('CONFIG_BLK_DEV_INITRD=y\n', ''), bootslot) != [],
           'the defconfig without CONFIG_BLK_DEV_INITRD=y fails')
+
+    # 7. The pin controllers probe with the tree's GPIO hogs
+    with open(DTS) as f:
+        dts = f.read()
+    patches = {}
+    for name in sorted(os.listdir(KPATCHES)):
+        if name.endswith('.patch'):
+            with open(os.path.join(KPATCHES, name)) as f:
+                patches[name] = f.read()
+    probs = hog_problems(dts, patches)
+    check(not probs, 'the main pin controller probes: no gpio-hog it can\'t take%s' %
+          ('' if not probs else ': ' + '; '.join(probs)))
+    check(hog_problems(dts + '\n&pio {\n\tx {\n\t\tgpio-hog;\n\t};\n};\n', patches) != [],
+          'the dts with a gpio-hog added fails')
 
     img = os.environ.get('SMARTPROS_IMG', '')
     if img:

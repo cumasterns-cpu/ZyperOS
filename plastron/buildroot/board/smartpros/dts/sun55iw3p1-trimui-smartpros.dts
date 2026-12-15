@@ -113,11 +113,12 @@
 		/*
 		 * With no ID that matches, TrimUI's U-Boot takes the ft8756 when
 		 * its PCB type, PB11's level (input, pulled down), is 1, and the
-		 * er68576 otherwise
+		 * er68576 otherwise. The pull-down is the GPIO's own flag, not a
+		 * pinctrl state on this node: this BSP's pin controller is strict,
+		 * so a pin the node's pinctrl took is refused to its GPIO request
+		 * (-EINVAL), and the panel never probed
 		 */
-		panel-id-fallback-gpios = <&pio PB 11 GPIO_ACTIVE_HIGH>;
-		pinctrl-names = "default";
-		pinctrl-0 = <&panel_pcb_type>;
+		panel-id-fallback-gpios = <&pio PB 11 (GPIO_ACTIVE_HIGH | GPIO_PULL_DOWN)>;
 		panel-init-sequence = [
 			15 00 02 00 00
 			39 00 04 ff 87 56 01
@@ -1269,8 +1270,14 @@
 	/delete-property/ quirk-prefer-large-60;
 };
 
+/*
+ * The DE's channels between its two blenders: mode 0, this BSP's own (three
+ * video and three UI channels on the first, one UI on the second). TrimUI's
+ * tree says 2, which its kernel knows; this BSP's DE 3.50 knows 0, 1 and 3,
+ * and with 2 it makes no blender and the DE never probes
+ */
 &de {
-	chn_cfg_mode = <2>;
+	chn_cfg_mode = <0>;
 };
 
 &vo0 {
@@ -1363,6 +1370,62 @@
 		#cooling-cells = <2>;
 		cooling-levels = <0 1 20 30 40 50 60 70 80 90 100 110 120 130 140 150
 				  160 170 180 190 200 205 210 215 220 225 230 235 240 245 250 255>;
+	};
+
+	/*
+	 * The pads' and the LEDs' power: PK12 (the left pad's controller), PK16
+	 * (the right's) and PK18 (the LED chain), high for as long as the
+	 * system runs. TrimUI's system raises them from user space as it starts
+	 * (trimui_inputd: "enable left pad gpio", "enable right pad gpio",
+	 * "enable led gpio") and never lowers them; here each is a fixed
+	 * regulator that is always on, as the mainline port for this handheld
+	 * powers them, so they are up before any program runs. Never gpio-hogs:
+	 * the BSP's pinctrl adds its GPIO ranges after gpiochip_add_data(),
+	 * which sets hogs up, so a hog defers the whole pin controller for good,
+	 * and with it every device on its pins (both SD hosts). PK15 is the
+	 * side board's 5 V (the pads' controllers, the LEDs, the fan), below
+	 */
+	/*
+	 * The side board's 5 V enable, PK15: the pads' controllers, the LEDs and
+	 * the fan are on it. With PK12 and PK16 high and PK15 not driven, neither
+	 * pad half sent a byte; with PK15 high both did at once. TrimUI's
+	 * runtrimui.sh has the lines that drive it ("5V enable", commented out),
+	 * and the mainline port for this handheld holds it high; always on here
+	 */
+	reg_side_5v: regulator-side-5v {
+		compatible = "regulator-fixed";
+		regulator-name = "side-5v";
+		gpio = <&pio PK 15 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+		regulator-boot-on;
+		regulator-always-on;
+	};
+
+	reg_pad_left: regulator-pad-left {
+		compatible = "regulator-fixed";
+		regulator-name = "pad-left";
+		gpio = <&pio PK 12 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+		regulator-boot-on;
+		regulator-always-on;
+	};
+
+	reg_pad_right: regulator-pad-right {
+		compatible = "regulator-fixed";
+		regulator-name = "pad-right";
+		gpio = <&pio PK 16 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+		regulator-boot-on;
+		regulator-always-on;
+	};
+
+	reg_leds: regulator-leds {
+		compatible = "regulator-fixed";
+		regulator-name = "leds";
+		gpio = <&pio PK 18 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+		regulator-boot-on;
+		regulator-always-on;
 	};
 
 	/*
@@ -1495,35 +1558,6 @@
 		function = "gpio_in";
 	};
 
-	/* PB11, the PCB type TrimUI's U-Boot reads: an input, pulled down */
-	panel_pcb_type: panel-pcb-type {
-		pins = "PB11";
-		function = "gpio_in";
-		bias-pull-down;
-	};
-
-	/*
-	 * Driven at boot as TrimUI's system drives them from user space:
-	 * trimui_inputd sets PK12 ("enable left pad gpio"), PK16 ("enable
-	 * right pad gpio") and PK18 ("enable led gpio") high. PH12 ("rumble
-	 * motor", which runtrimui.sh sets low) is the motor's power, the
-	 * vibrator's regulator (reg_vibrator), never a hog. PK15, which
-	 * runtrimui.sh's commented "5V enable" lines name, stays as it is:
-	 * TrimUI never drives it.
-	 */
-	pads-power {
-		gpio-hog;
-		gpios = <PK 12 GPIO_ACTIVE_HIGH>, <PK 16 GPIO_ACTIVE_HIGH>;
-		output-high;
-		line-name = "pads";
-	};
-
-	leds-power {
-		gpio-hog;
-		gpios = <PK 18 GPIO_ACTIVE_HIGH>;
-		output-high;
-		line-name = "leds";
-	};
 };
 
 &r_pio {
@@ -1832,12 +1866,21 @@
 				regulator-always-on;
 			};
 
+			/*
+			 * Kept on, at the voltage the start leaves it (1.0 V on the
+			 * tested unit): with no consumer Linux turned it off 30 s
+			 * in, and the mainline port for this handheld found it to be
+			 * bank K's I/O supply, where the pads' and the LEDs' power,
+			 * the side board's 5 V and the pads' serial lines are. The
+			 * pads ran with it on
+			 */
 			reg_dcdc4: dcdc4 {
 				regulator-name = "axp2202-dcdc4";
 				regulator-min-microvolt = <1000000>;
 				regulator-max-microvolt = <3700000>;
 				regulator-ramp-delay = <250>;
 				regulator-enable-ramp-delay = <1000>;
+				regulator-always-on;
 			};
 
 			reg_rtcldo: rtcldo {
