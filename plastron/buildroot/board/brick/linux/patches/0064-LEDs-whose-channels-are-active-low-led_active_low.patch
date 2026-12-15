@@ -1,0 +1,157 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Tarik Caramanico <tarikcaramanico@gmail.com>
+Subject: [PATCH] LEDs whose channels are active low: led_active_low names
+ them by number in the device tree, as Linux's leds-pwm has active-low for
+ an LED whose light is the duty's opposite, and the frame and the
+ per-channel files send each of their channels 255 less, after
+ led_max_level, so a word is the light on every LED. The TrimUI Smart
+ Pro's LED 0, the light at the bottom centre, showed cyan for red, magenta
+ for green and teal for orange, from the same word in the same transfer as
+ its rings, which showed each colour as sent: each channel lit 255 less
+ than its number. TrimUI's own firmware never shows it a colour (its UI
+ sets the rings alone, its middle LED is white), so nothing there says so.
+ Their data starts dark (every channel 255), the frame reads back the
+ lights, and the 5 V goes off when the lights, not the numbers, are dark
+
+---
+diff --git a/drivers/leds/leds-sunxi.c b/drivers/leds/leds-sunxi.c
+index 991097f..f3d881f 100644
+--- a/drivers/leds/leds-sunxi.c
++++ b/drivers/leds/leds-sunxi.c
+@@ -1359,6 +1359,16 @@ static int led_regulator_release(struct sunxi_led *led)
+ 	return 1;
+ }
+ 
++/*
++ * plastron: between LED i's light and the number its data holds, either
++ * way, RRGGBB as the words are packed: the same for an LED that lights as
++ * it is sent, each channel 255 less for one in led_active_low
++ */
++static u32 sunxi_led_word(struct sunxi_led *led, u32 i, u32 v)
++{
++	return i < SUNXI_MAX_LED_COUNT && test_bit(i, led->active_low) ? v ^ 0xffffff : v;
++}
++
+ /*
+  * plastron: the LEDs' data as it stands sent, LEDs 0 to length - 1, with
+  * xfer_lock held. The 5 V comes on first when one of them is lit and was
+@@ -1374,7 +1384,7 @@ static int sunxi_led_send(struct sunxi_led *led, u32 length)
+ 	int ret;
+ 
+ 	for (i = 0; i < led->led_count; i++)
+-		if (led->data[i] & 0xffffff) {
++		if (sunxi_led_word(led, i, led->data[i] & 0xffffff)) {
+ 			lit = true;
+ 			break;
+ 		}
+@@ -1441,7 +1451,8 @@ static int sunxi_set_led_brightness(struct led_classdev *led_cdev,
+ 		break;
+ 	}
+ 
+-	old_data = led->data[pcdev_group->led_num];
++	old_data = sunxi_led_word(led, pcdev_group->led_num,
++				  led->data[pcdev_group->led_num] & 0xffffff);
+ 	if (((old_data >> shift) & 0xFF) == value)
+ 		return 0;
+ 
+@@ -1458,7 +1469,7 @@ static int sunxi_set_led_brightness(struct led_classdev *led_cdev,
+ 
+ 	mutex_lock(&led->xfer_lock);
+ 	spin_lock_irqsave(&led->lock, flags);
+-	led->data[pcdev_group->led_num] = new_data;
++	led->data[pcdev_group->led_num] = sunxi_led_word(led, pcdev_group->led_num, new_data);
+ 	spin_unlock_irqrestore(&led->lock, flags);
+ 	sunxi_led_send(led, length);
+ 	mutex_unlock(&led->xfer_lock);
+@@ -1717,8 +1728,10 @@ led_show(struct class *class, struct class_attribute *attr, char *buf)
+  * TrimUI's own frames are for this controller in its "RGB" output mode
+  * (its led_anim, read in TrimUI's Smart Pro kernel); the per-channel LED
+  * files above pack green first, Allwinner's default, which on these WS2812
+- * LEDs likely swaps red and green, so the two are not mixed. Read, the
+- * words as they were last sent.
++ * LEDs likely swaps red and green, so the two are not mixed. A word is the
++ * LED's light: one in led_active_low is sent each channel 255 less, after
++ * the limit, so it lights as the others do. Read, the lights as they were
++ * last sent.
+  */
+ static ssize_t frame_show(struct class *class, struct class_attribute *attr, char *buf)
+ {
+@@ -1730,7 +1743,8 @@ static ssize_t frame_show(struct class *class, struct class_attribute *attr, cha
+ 		return -ENODEV;
+ 	mutex_lock(&led->xfer_lock);
+ 	for (i = 0; i < led->led_count && n < PAGE_SIZE - 8; i++)
+-		n += scnprintf(buf + n, PAGE_SIZE - n, "%06x%c", led->data[i] & 0xffffff,
++		n += scnprintf(buf + n, PAGE_SIZE - n, "%06x%c",
++			       sunxi_led_word(led, i, led->data[i] & 0xffffff),
+ 			       i + 1 < led->led_count ? ' ' : '\n');
+ 	mutex_unlock(&led->xfer_lock);
+ 	return n;
+@@ -1781,7 +1795,7 @@ static ssize_t frame_store(struct class *class, struct class_attribute *attr,
+ 	mutex_lock(&led->xfer_lock);
+ 	spin_lock_irqsave(&led->lock, flags);
+ 	for (i = 0; i < led->led_count; i++)
+-		led->data[i] = words[i];
++		led->data[i] = sunxi_led_word(led, i, words[i]);
+ 	spin_unlock_irqrestore(&led->lock, flags);
+ 	ret = sunxi_led_send(led, led->led_count);
+ 	mutex_unlock(&led->xfer_lock);
+@@ -1799,6 +1813,32 @@ static void sunxi_led_resend(struct work_struct *work)
+ 	mutex_unlock(&led->xfer_lock);
+ }
+ 
++/*
++ * plastron: the LEDs the device tree names in led_active_low, by number,
++ * their data dark from the start (every channel 255). The TrimUI Smart
++ * Pro's LED 0, the light at the bottom centre, showed cyan for red,
++ * magenta for green and teal for orange, in the same transfer and from the
++ * same word as its rings, which showed each colour as sent
++ */
++static void sunxi_led_get_active_low(struct sunxi_led *led)
++{
++	struct device_node *np = led->dev->of_node;
++	int count = of_property_count_u32_elems(np, "led_active_low");
++	u32 i;
++	int k;
++
++	for (k = 0; k < count; k++) {
++		if (of_property_read_u32_index(np, "led_active_low", k, &i))
++			break;
++		if (i >= led->led_count || i >= SUNXI_MAX_LED_COUNT) {
++			LED_ERR("led_active_low: LED %u, of %u\n", i, led->led_count);
++			continue;
++		}
++		set_bit(i, led->active_low);
++		led->data[i] = sunxi_led_word(led, i, 0);
++	}
++}
++
+ static struct class_attribute led_class_attrs[] = {
+ 	__ATTR(light, 0644, led_show, NULL),
+ 	__ATTR(frame, 0644, frame_show, frame_store),
+@@ -1899,6 +1939,7 @@ static int sunxi_led_probe(struct platform_device *pdev)
+ 		ret = err;
+ 		goto eclassdev;
+ 	}
++	sunxi_led_get_active_low(led);
+ 
+ 	sunxi_ledc_set_time(led);
+ 
+diff --git a/drivers/leds/leds-sunxi.h b/drivers/leds/leds-sunxi.h
+index be9d431..b07cbd4 100644
+--- a/drivers/leds/leds-sunxi.h
++++ b/drivers/leds/leds-sunxi.h
+@@ -176,6 +176,14 @@ struct sunxi_led {
+ 	bool powered;
+ 	u32 max_level;
+ 	struct work_struct resend;
++	/*
++	 * plastron: the LEDs whose channels are active low, as Linux's
++	 * leds-pwm calls an LED whose light is the duty's opposite: each
++	 * channel's light is 255 less the number it is sent (led_active_low
++	 * in the device tree, by number: the TrimUI Smart Pro's LED 0). Their
++	 * data holds the number they are sent, every other LED's the light
++	 */
++	DECLARE_BITMAP(active_low, SUNXI_MAX_LED_COUNT);
+ };
+ 
+ enum {

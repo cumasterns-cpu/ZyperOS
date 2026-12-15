@@ -206,7 +206,15 @@ void lights_one_parts(struct lights_cfg *c);
  * the DC port's line, a gpio-charger in its device tree (dc-charger), as the
  * RK817's plug-in bit does not follow that port
  * (board/r36s/rootfs-overlay/etc/default/gauge).
+ *
+ * gauge.c reads the file whole, up to LIGHTS_BOARD_MAX - 1 bytes, and says
+ * so in the kernel's log when one is longer: a cut file loses its last
+ * lines without a word. The Smart Pro's grew to 2062 bytes when its zones
+ * came, past the 2047 read then, and its FRAME_ZONES lost "right" and all
+ * of "left" but LED 1. tools/rgblights-check.c holds every board's file
+ * under this.
  */
+#define LIGHTS_BOARD_MAX 8192
 int lights_default(const char *text, const char *key, char *out, unsigned long n);
 
 /*
@@ -279,7 +287,9 @@ void lights_look_of(const struct lights_state *s, unsigned unlit, struct lights_
  * fit. A lit light at `look`'s level (NULL: the map's level); at rest, the
  * rest colour scaled so its brightest channel is that level, times its
  * scale, on every LED of a zone that is on (and every LED where the board
- * names no zones). */
+ * names no zones). The colour is the screen's, sRGB, so each channel is the
+ * light its number stands for (sRGB's curve) before it is scaled: an LED's
+ * channel is light itself. */
 unsigned long lights_frame_text(const struct lights_map *m, int bits, const struct lights_look *look,
                                 char *out, unsigned long cap);
 

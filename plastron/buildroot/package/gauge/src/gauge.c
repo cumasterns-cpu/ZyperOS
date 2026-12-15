@@ -163,10 +163,12 @@ static void read_mode(struct lights_cfg *c)
  * or groups lights_map_parse refuses). */
 static int read_board(void)
 {
-	char text[2048], v[128];
+	char text[LIGHTS_BOARD_MAX], v[128];
 	int count, level;
 
 	read_text(BOARD, text, sizeof text);
+	if (strlen(text) == sizeof text - 1)
+		log_to_kernel("gauge: " BOARD " is longer than it reads; its last lines are lost\n");
 	if (lights_default(text, "BATTERY", v, sizeof v)) snprintf(BATTERY, sizeof BATTERY, "%s", v);
 	if (lights_default(text, "STATUS", v, sizeof v)) snprintf(STATUS, sizeof STATUS, "%s", v);
 	if (lights_default(text, "CHARGER", v, sizeof v)) snprintf(CHARGER, sizeof CHARGER, "%s", v);

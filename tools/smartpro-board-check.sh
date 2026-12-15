@@ -121,6 +121,24 @@ ledc "$DT" | grep -q 'led_max_level = <0x3c>;' &&
 	ok "the device tree: the LEDs held to 60, TrimUI's limit" ||
 	bad "the Smart Pro's device tree does not hold its LEDs to 60 (led_max_level)"
 
+# 5c. Its LED 0, the centre light, is active low: from the same word in the
+# same transfer as the rings it showed cyan for red, magenta for green and
+# teal for orange (a tester's photos, 2026-12-14), each channel 255 less
+# than its number. The device tree names it (led_active_low, LED 0 alone),
+# and the kernel's patch 0064 reads that and sends such an LED each channel
+# 255 less, after the limit, on the frame and the per-channel files alike
+LP=$B/board/brick/linux/patches/0064-LEDs-whose-channels-are-active-low-led_active_low.patch
+[ "$(ledc "$DT" | grep -c 'led_active_low = ')" = 1 ] && ledc "$DT" | grep -q 'led_active_low = <0x00>;' &&
+	ok "the device tree: LED 0, the centre light, active low (led_active_low)" ||
+	bad "the Smart Pro's device tree does not name LED 0 alone active low (led_active_low = <0x00>): its centre light shows each colour's opposite"
+[ -f "$LP" ] && grep -q '^+	int count = of_property_count_u32_elems(np, "led_active_low");$' "$LP" &&
+	grep -q '^+	return i < SUNXI_MAX_LED_COUNT && test_bit(i, led->active_low) ? v ^ 0xffffff : v;$' "$LP" &&
+	grep -q '^+		led->data\[i\] = sunxi_led_word(led, i, words\[i\]);$' "$LP" &&
+	grep -q '^+	led->data\[pcdev_group->led_num\] = sunxi_led_word(led, pcdev_group->led_num, new_data);$' "$LP" &&
+	grep -q '^+		if (sunxi_led_word(led, i, led->data\[i\] & 0xffffff)) {$' "$LP" &&
+	ok "the kernel: led_active_low read, its LEDs sent each channel 255 less on the frame and the per-channel files" ||
+	bad "no kernel patch 0064 that reads led_active_low and sends those LEDs inverted on both paths"
+
 # 6. Its part of the card script: the Brick's, which takes its folder from the
 # system's device line (tools/launch-start-check.sh runs it as the Smart Pro)
 cmp -s sd/brick/device.sh sd/smartpro/device.sh && grep -q '^smartpro) DEVICE_ID=smartpro ;;$' sd/brick/device.sh &&

@@ -4632,7 +4632,12 @@ its parts and a rule (the Hotkeys list's kind, 11.3):
 - **Color**: Theme Accent, the theme's own accent and followed when Theme's
   Accent changes, then the ten accents by Theme's names (3.5). No free color
   picker. A dot in the color before the value, as Theme's Accent row has
-  one. Its list on A.
+  one. Its list on A. The LEDs give the light the screen does: the gauge
+  takes the color as the screen draws it (sRGB) and turns each channel into
+  the light it stands for before it scales it, as an LED's channel is light
+  itself. Sent as plain numbers, every channel under the brightest got too
+  much light and each color went paler, towards white (1.1.2-rc.2 on a
+  Smart Pro).
 - **Effect**: Off (as it ships: dark at rest, as the lights always were),
   Steady, or Breathe (dim to bright and back in 4 s, a step every 100 ms,
   never quite dark). Its list on A, a note under each choice.

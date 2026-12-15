@@ -10,11 +10,14 @@ CHECKS += check-smartpro-board
 #| the Brick's (`TRIMUI_CHARGER_STARTS`, its mark's instruction in the committed SPL); and the start
 #| script runs sppad, never brick-pad, on a Smart Pro, after it drives PD11 (GPIO 107), the pads'
 #| 5 V, high, a pin its device tree, as TrimUI's, gives to no node: no `led_power_gpio`, which the
-#| Brick's hands to the LED driver, and its LEDs held to 60 (`led_max_level`, TrimUI's limit); the
-#| gauge's board file is its own (`board/smartpro/rootfs-overlay/etc/default/gauge`): its card
-#| folder, its 23 LEDs as four lights, the centre light at the bottom and each ring round a stick in
-#| three runs; its plastron flavor merges the Brick's fragments, the ports' part
-#| (`board/zyperos/ports.config`) with them; its boot loader's patch 0002 scans the DX delays
+#| Brick's hands to the LED driver, and its LEDs held to 60 (`led_max_level`, TrimUI's limit); its
+#| centre light, LED 0, active low (`led_active_low`: each channel lights 255 less than its number,
+#| so it showed each colour's opposite), which the kernel's patch 0064 sends each channel 255 less,
+#| after the limit, on the frame and the per-channel files; the gauge's board file is its own
+#| (`board/smartpro/rootfs-overlay/etc/default/gauge`): its card folder, its 23 LEDs as four
+#| lights, the centre light at the bottom and each ring round a stick in three runs; its plastron
+#| flavor merges the Brick's fragments, the ports' part (`board/zyperos/ports.config`) with them;
+#| its boot loader's patch 0002 scans the DX delays
 #| (TPR11, TPR12) on each unit and patch 0003 keeps the result on the card (`check-smartpro-dxrec`),
 #| the committed boot loader is built with both, and the start script logs the values U-Boot puts in
 #| `/dram`; and its device tree has uart3 and uart4 on, aliased `serial3` and `serial4`, the halves'
