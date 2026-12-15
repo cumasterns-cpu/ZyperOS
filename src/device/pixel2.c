@@ -935,6 +935,9 @@ static void input_scan(void)
 		if (!kept && ff_node < 0 && BIT_IS_SET(ff, FF_RUMBLE)) ff_node = i;
 		if (!kept) close(fd);
 	}
+	/* The joypad's own motor, which a profile with none may still have (an
+	 * R36S with one added: plat_has_rumble), before any other device's */
+	plat_motor_found(motor_node >= 0 && motor_node == pad_node);
 	if (motor_node < 0) motor_node = ff_node;
 }
 

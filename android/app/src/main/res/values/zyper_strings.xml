@@ -28,6 +28,10 @@
     <string name="zy_board_group_clone">Clone boards</string>
     <string name="zy_board_group_panel">By panel</string>
     <string name="zy_board_clone_hint">A board with one RAM chip at the top left, beside the Rockchip chip, is a clone, even one printed R36S-V12 (a genuine V12 has two). The names are dArkOS\'s. None has run ZyperOS yet.</string>
+    <string name="zy_board_group_motor">Rumble motor</string>
+    <string name="zy_motor_title">A rumble motor added to this R36S</string>
+    <string name="zy_motor_off">Only if you or a shop fitted one inside it. Without this, it runs all the time.</string>
+    <string name="zy_motor_on">It runs when a game rumbles, and stays still the rest of the time.</string>
     <string name="zy_board_not_sure">Not sure</string>
     <string name="zy_board_not_sure_desc">Writes nothing: the card drives panel %1$s, its own default.</string>
     <string name="zy_board_panel">Panel %1$s</string>

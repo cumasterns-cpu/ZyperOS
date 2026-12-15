@@ -19,19 +19,23 @@ public final class BootLines {
 
     /**
      * r36s-boot.txt for {@code board} (one that writes: a panel or a clone board, the handheld it
-     * names or none, and its own parts or none), refused when the image has no overlay for it or
-     * no r36s-boot.txt
+     * names or none, and its own parts or none; or Not sure with a motor its owner added, whose card
+     * keeps its own panel and gets the motor's line alone), refused when the image has no overlay
+     * for it or no r36s-boot.txt
      */
     public static void board(BootFat fat, InstallerData.R36s r, InstallerData.Board board) throws IOException {
         String value = board.value();
-        if (value == null || !r.known(value) || (board.handheld != null && !r.handhelds.contains(board.handheld))
+        if ((value == null && board.parts == null) || (value != null && !r.known(value))
+                || (board.handheld != null && !r.handhelds.contains(board.handheld))
                 || (board.parts != null && !r.boardParts.contains(board.parts))) {
             throw new CoreException(CoreException.Kind.NO_OVERLAY, board.id);
         }
         String text = text(fat.read(r.bootTxt));
         if (text == null) throw new CoreException(CoreException.Kind.IMAGE, "its boot partition has no " + r.bootTxt);
-        String overlay = R36sBoot.overlayOf(r, value);
-        if (fat.read(overlay) == null) throw new CoreException(CoreException.Kind.NO_OVERLAY, overlay);
+        if (value != null) {
+            String overlay = R36sBoot.overlayOf(r, value);
+            if (fat.read(overlay) == null) throw new CoreException(CoreException.Kind.NO_OVERLAY, overlay);
+        }
         if (board.parts != null && fat.read(R36sBoot.partsOverlay(board.parts)) == null) {
             throw new CoreException(CoreException.Kind.NO_OVERLAY, R36sBoot.partsOverlay(board.parts));
         }
@@ -48,7 +52,8 @@ public final class BootLines {
         boolean sameHandheld = board.handheld == null ? named == null : board.handheld.equals(named);
         String parts = text == null ? null : R36sBoot.partsIn(text);
         boolean sameParts = board.parts == null ? parts == null : board.parts.equals(parts);
-        if (!value.equals(picked) || !sameHandheld || !sameParts) throw new CoreException(CoreException.Kind.READ_BACK, r.bootTxt);
+        boolean samePick = value == null ? text != null : value.equals(picked);
+        if (!samePick || !sameHandheld || !sameParts) throw new CoreException(CoreException.Kind.READ_BACK, r.bootTxt);
     }
 
     /**

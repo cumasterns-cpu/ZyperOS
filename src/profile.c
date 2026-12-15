@@ -124,7 +124,10 @@ bool plat_speaker_mono(void)         { return active->speaker_mono; }
 int plat_boost_vol_cells(void)       { return active->boost_vol_cells; }
 bool plat_has_fn_switch(void)        { return active->fn_switch; }
 int plat_fn_switch_job(void)         { return active->fn_switch_job; }
-bool plat_has_rumble(void)           { return active->rumble; }
+/* A motor the device layer found on the built-in joypad (profile.h) */
+static bool motor_found;
+void plat_motor_found(bool on)      { motor_found = on; }
+bool plat_has_rumble(void)           { return active->rumble || motor_found; }
 bool plat_brightness_on_volume(void) { return active->chords.bright == DEV_BRIGHT_MENU_VOL; }
 bool plat_battery_lights(void)       { return active->chords.battery_chord; }
 unsigned plat_side_light_parts(void) { return active->side_lights; }

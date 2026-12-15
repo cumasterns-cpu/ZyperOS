@@ -28,6 +28,10 @@
     <string name="zy_board_group_clone">Cartes mères clones</string>
     <string name="zy_board_group_panel">Par dalle</string>
     <string name="zy_board_clone_hint">Une carte mère avec une seule puce de RAM en haut à gauche, à côté de la puce Rockchip, est un clone, même si elle porte l\'inscription R36S-V12 (une V12 authentique en a deux). Les noms viennent de dArkOS. Aucune n\'a encore fait tourner ZyperOS.</string>
+    <string name="zy_board_group_motor">Moteur de vibration</string>
+    <string name="zy_motor_title">Un moteur de vibration ajouté à cette R36S</string>
+    <string name="zy_motor_off">Seulement si vous ou une boutique en avez monté un à l\'intérieur. Sans cela, il tourne tout le temps.</string>
+    <string name="zy_motor_on">Il tourne quand un jeu vibre, et reste immobile le reste du temps.</string>
     <string name="zy_board_not_sure">Je ne sais pas</string>
     <string name="zy_board_not_sure_desc">N\'écrit rien : la carte pilote la dalle %1$s, sa valeur par défaut.</string>
     <string name="zy_board_panel">Dalle %1$s</string>

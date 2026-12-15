@@ -28,6 +28,10 @@
     <string name="zy_board_group_clone">Klon-Platinen</string>
     <string name="zy_board_group_panel">Nach Panel</string>
     <string name="zy_board_clone_hint">Eine Platine mit nur einem RAM-Chip oben links neben dem Rockchip-Chip ist ein Klon, auch wenn R36S-V12 aufgedruckt ist (eine echte V12 hat zwei). Die Namen stammen von dArkOS. Keine davon lief bisher mit ZyperOS.</string>
+    <string name="zy_board_group_motor">Vibrationsmotor</string>
+    <string name="zy_motor_title">Ein in diesen R36S eingebauter Vibrationsmotor</string>
+    <string name="zy_motor_off">Nur wenn du oder ein Laden einen eingebaut habt. Ohne dies läuft er die ganze Zeit.</string>
+    <string name="zy_motor_on">Er läuft, wenn ein Spiel vibriert, und steht sonst still.</string>
     <string name="zy_board_not_sure">Nicht sicher</string>
     <string name="zy_board_not_sure_desc">Schreibt nichts: Die Karte steuert Panel %1$s an, ihren eigenen Standard.</string>
     <string name="zy_board_panel">Panel %1$s</string>

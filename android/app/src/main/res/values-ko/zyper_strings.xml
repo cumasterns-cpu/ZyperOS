@@ -28,6 +28,10 @@
     <string name="zy_board_group_clone">클론 보드</string>
     <string name="zy_board_group_panel">패널별</string>
     <string name="zy_board_clone_hint">Rockchip 칩 옆 왼쪽 위에 RAM 칩이 하나만 있는 보드는 R36S-V12라고 인쇄되어 있어도 클론이에요(정품 V12에는 두 개가 있어요). 이름은 dArkOS의 이름을 따랐어요. 아직 ZyperOS를 실행한 보드는 없어요.</string>
+    <string name="zy_board_group_motor">진동 모터</string>
+    <string name="zy_motor_title">이 R36S에 추가한 진동 모터</string>
+    <string name="zy_motor_off">직접 또는 매장에서 내부에 장착한 경우에만 선택하세요. 선택하지 않으면 계속 작동합니다.</string>
+    <string name="zy_motor_on">게임에서 진동할 때만 작동하고, 나머지 시간에는 멈춰 있습니다.</string>
     <string name="zy_board_not_sure">잘 모르겠음</string>
     <string name="zy_board_not_sure_desc">아무것도 쓰지 않아요. 카드는 기본값인 패널 %1$s 설정을 써요.</string>
     <string name="zy_board_panel">패널 %1$s</string>

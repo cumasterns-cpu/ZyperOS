@@ -28,6 +28,10 @@
     <string name="zy_board_group_clone">Bo mạch nhái</string>
     <string name="zy_board_group_panel">Theo màn hình</string>
     <string name="zy_board_clone_hint">Bo mạch có một chip RAM ở góc trên bên trái, cạnh chip Rockchip, là bản nhái, kể cả khi in R36S-V12 (V12 thật có hai chip). Tên gọi theo dArkOS. Chưa bo nào chạy ZyperOS.</string>
+    <string name="zy_board_group_motor">Động cơ rung</string>
+    <string name="zy_motor_title">Động cơ rung được lắp thêm vào R36S này</string>
+    <string name="zy_motor_off">Chỉ khi bạn hoặc cửa hàng đã lắp một cái bên trong. Nếu không bật, nó sẽ chạy liên tục.</string>
+    <string name="zy_motor_on">Nó chạy khi trò chơi rung và đứng yên trong thời gian còn lại.</string>
     <string name="zy_board_not_sure">Không chắc</string>
     <string name="zy_board_not_sure_desc">Không ghi gì: thẻ dùng màn hình %1$s, mặc định của nó.</string>
     <string name="zy_board_panel">Màn hình %1$s</string>

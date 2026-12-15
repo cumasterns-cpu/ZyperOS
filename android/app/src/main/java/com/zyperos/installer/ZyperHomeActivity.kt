@@ -283,6 +283,15 @@ class ZyperHomeActivity : ComponentActivity() {
                     }
                 }
             }
+            // A rumble motor its owner added, beside a board that can take one (r36s.rs's MOTOR)
+            if (vm.boardShown(s)?.motorFits() == true) {
+                Step(stringResource(R.string.zy_board_group_motor), z) {
+                    Choice(
+                        z, s.motor, stringResource(R.string.zy_motor_title),
+                        stringResource(if (s.motor) R.string.zy_motor_on else R.string.zy_motor_off), enabled = !s.busy,
+                    ) { vm.toggleMotor() }
+                }
+            }
         }
     }
 

@@ -101,7 +101,9 @@ setenv zy_panel_default 4
 # (boot-slots.cmd): board-r36xx.dtbo powers the R36XX's own Wi-Fi chip
 # (docs/devices/r36s.md, "The R36XX"), board-rgb20s.dtbo gives the
 # Powkiddy RGB20S's GPIO0_B7 to its rumble motor, not to the OTG port's 5 V
-# ("The Powkiddy RGB20S"). Read from r36s-boot.txt above.
+# ("The Powkiddy RGB20S"), and board-motor.dtbo does the same for an R36S
+# whose owner added a motor on that line ("An R36S with a motor added").
+# Read from r36s-boot.txt above.
 # zy_clone=ID: a clone board (docs/devices/r36s.md, "Clones"), its buttons,
 # sticks and power rails on other pins than the genuine R36S's. Its device
 # tree is ZyperOS's clone tree (rk3326-gameconsole-r36s-clone-zyperos.dts,

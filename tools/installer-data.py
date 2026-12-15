@@ -193,6 +193,8 @@ def r36s():
         "clones": strings(rust_const(t, "CLONES")),
         "handhelds": strings(rust_const(t, "HANDHELDS")),
         "board_parts": strings(rust_const(t, "BOARD_PARTS")),
+        # A motor its owner added to a genuine board (r36s.rs, MOTOR, motor_fits)
+        "motor": strings(rust_const(t, "MOTOR"))[0],
         "boards": rows,
     }
 

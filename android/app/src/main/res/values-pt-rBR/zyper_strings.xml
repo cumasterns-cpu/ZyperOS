@@ -28,6 +28,10 @@
     <string name="zy_board_group_clone">Placas clone</string>
     <string name="zy_board_group_panel">Por painel</string>
     <string name="zy_board_clone_hint">Uma placa com um único chip de RAM no canto superior esquerdo, ao lado do chip Rockchip, é um clone, mesmo que esteja impressa R36S-V12 (uma V12 genuína tem dois). Os nomes são do dArkOS. Nenhuma rodou o ZyperOS ainda.</string>
+    <string name="zy_board_group_motor">Motor de vibração</string>
+    <string name="zy_motor_title">Um motor de vibração adicionado a este R36S</string>
+    <string name="zy_motor_off">Só se você ou uma loja instalou um dentro dele. Sem isso, ele funciona o tempo todo.</string>
+    <string name="zy_motor_on">Ele funciona quando um jogo vibra e fica parado no resto do tempo.</string>
     <string name="zy_board_not_sure">Não sei</string>
     <string name="zy_board_not_sure_desc">Não grava nada: o cartão usa o painel %1$s, o padrão dele.</string>
     <string name="zy_board_panel">Painel %1$s</string>

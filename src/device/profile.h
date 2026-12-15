@@ -352,11 +352,20 @@ int plat_boost_vol_cells(void);
  * switch is never read. */
 bool plat_has_fn_switch(void);
 int plat_fn_switch_job(void);
-/* Whether the handheld has a rumble motor ZyperOS runs (the profile's
- * rumble): the Pixel 2's, on PWM0 through the joypad's force feedback, and
+/* Whether the handheld has a rumble motor ZyperOS runs: the profile's
+ * rumble (the Pixel 2's, on PWM0 through the joypad's force feedback, and
  * the Brick's and the Smart Pro's, GPIO 227 on the bldo3 rail run as a duty
- * cycle (diatom/port/brick_motor.h). Not the R36S's. */
+ * cycle, diatom/port/brick_motor.h), or one its device layer found on the
+ * built-in joypad (plat_motor_found): an R36S has none of its own, but one
+ * whose owner added a motor on GPIO0_B7 has the joypad's force feedback once
+ * the card's zy_board=motor overlay gives PWM0 that line
+ * (plastron's board/r36s/overlays/board-motor.dts). */
 bool plat_has_rumble(void);
+/* What the device layer found at its input scan: whether the built-in
+ * joypad itself can rumble (force feedback, FF_RUMBLE). Diatom finds the
+ * same device the same way for a game (diatom/port/pixel2.c), so the
+ * launcher's Rumble rows and a game's rumble go together. */
+void plat_motor_found(bool on);
 /* Whether brightness is FUNCTION with the volume keys, the device having no
  * brightness keys of its own. What MENU > Controls calls them (controls.h). */
 bool plat_brightness_on_volume(void);

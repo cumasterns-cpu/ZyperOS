@@ -138,10 +138,12 @@ public final class R36sBoot {
     }
 
     /**
-     * The whole file for {@code board}: its panel's or clone board's line, the handheld it names or
-     * none, and its own parts or none
+     * The whole file for {@code board}: its panel's or clone board's line (none for Not sure, which
+     * keeps the card's own), the handheld it names or none, and its own parts or none, a motor its
+     * owner added included
      */
     public static String forBoard(InstallerData.R36s r, String text, InstallerData.Board board) {
-        return withParts(withHandheld(withBoard(r, text, board.value()), board.handheld), board.parts);
+        String picked = board.value() == null ? text : withBoard(r, text, board.value());
+        return withParts(withHandheld(picked, board.handheld), board.parts);
     }
 }

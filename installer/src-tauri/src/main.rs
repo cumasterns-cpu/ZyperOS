@@ -843,7 +843,7 @@ fn start(app: AppHandle, running: State<Running>, card: String, size: u64, devic
         let result = match job {
             Job::Add => add(&card, size, zip.as_deref(), portmaster, cache.as_deref(), &mut progress, &cancel),
             Job::Drive => update_over_drive(&card, size, device, cache.as_deref(), &mut progress, &cancel),
-            Job::Write(action) => write(&card, size, device, action, local, zip, portmaster, r36s_board, &home_off,
+            Job::Write(action) => write(&card, size, device, action, local, zip, portmaster, r36s_board.as_deref(), &home_off,
                                         cache.as_deref(), &mut progress, &cancel),
         };
         // A card that finished well is ejected, ready to take out; one that
@@ -878,21 +878,25 @@ fn boards(device: String) -> Vec<r36s::Board> {
 }
 
 /// The board a write puts the lines of in r36s-boot.txt (r36s::into_boot:
-/// its panel or clone board, and a handheld it names): the picked board's
-/// id; None for the default (the card's own panel 4) and for every device
-/// with no boards to pick, whatever the page sends
-fn board_for(device: cards::Device, board: Option<&str>) -> Result<Option<&'static str>, String> {
+/// its panel or clone board, a handheld it names, and its parts or the
+/// motor the player ticked): what the page sent, the board's id with
+/// r36s::WITH_MOTOR when the motor is ticked (r36s::pick); None for the
+/// default with nothing ticked (the card's own panel 4) and for every
+/// device with no boards to pick, whatever the page sends
+fn board_for(device: cards::Device, board: Option<&str>) -> Result<Option<String>, String> {
     let boards = device.spec().boards;
     if boards.is_empty() {
         return Ok(None);
     }
     match board {
         None | Some("") => Ok(None),
-        Some(id) => Ok(boards
-            .iter()
-            .find(|b| b.id == id)
-            .map(|b| (b.panel.is_some() || b.clone.is_some()).then_some(b.id))
-            .ok_or_else(|| format!("Unknown {} board", device.spec().name))?),
+        Some(value) => {
+            let ours = r36s::pick(value).is_some_and(|(b, _)| boards.iter().any(|o| o.id == b.id));
+            if !ours {
+                return Err(format!("Unknown {} board", device.spec().name));
+            }
+            Ok(r36s::writes(value).then(|| value.to_string()))
+        }
     }
 }
 
@@ -965,15 +969,25 @@ mod tests {
     #[test]
     fn only_the_r36s_gets_a_panel() {
         use super::board_for;
-        assert_eq!(board_for(dev("r36s"), Some("v22")), Ok(Some("v22")));
-        assert_eq!(board_for(dev("r36s"), Some("v12-panel0")), Ok(Some("v12-panel0")));
-        assert_eq!(board_for(dev("r36s"), Some("v2p1")), Ok(Some("v2p1")), "a clone board");
-        assert_eq!(board_for(dev("r36s"), Some("hl-r36h-v21")), Ok(Some("hl-r36h-v21")), "the R36H's");
+        let some = |v: &str| Ok(Some(v.to_string()));
+        assert_eq!(board_for(dev("r36s"), Some("v22")), some("v22"));
+        assert_eq!(board_for(dev("r36s"), Some("v12-panel0")), some("v12-panel0"));
+        assert_eq!(board_for(dev("r36s"), Some("v2p1")), some("v2p1"), "a clone board");
+        assert_eq!(board_for(dev("r36s"), Some("hl-r36h-v21")), some("hl-r36h-v21"), "the R36H's");
         assert_eq!(board_for(dev("r36s"), Some("not-sure")), Ok(None), "the card's own default");
         assert_eq!(board_for(dev("r36s"), None), Ok(None));
+        // The motor ticked: on a genuine board, and on Not sure, whose card
+        // then gets the motor's line alone; never on a clone board, the
+        // RGB20S, the R36XX or the R36H
+        assert_eq!(board_for(dev("r36s"), Some("v22+motor")), some("v22+motor"));
+        assert_eq!(board_for(dev("r36s"), Some("not-sure+motor")), some("not-sure+motor"));
+        for no in ["v2p1+motor", "rgb20s+motor", "r36xx-v21+motor", "hl-r36h-v21+motor", "v22+motor+motor"] {
+            assert!(board_for(dev("r36s"), Some(no)).is_err(), "{no}");
+        }
         assert!(board_for(dev("r36s"), Some("panel-9")).is_err());
         for d in [dev("pixel2"), dev("brick"), dev("smartpro")] {
             assert_eq!(board_for(d, Some("v22")), Ok(None), "{d:?}");
+            assert_eq!(board_for(d, Some("v22+motor")), Ok(None), "{d:?}");
             assert_eq!(board_for(d, None), Ok(None), "{d:?}");
         }
     }

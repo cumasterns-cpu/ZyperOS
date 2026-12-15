@@ -28,6 +28,10 @@
     <string name="zy_board_group_clone">クローン基板</string>
     <string name="zy_board_group_panel">パネル別</string>
     <string name="zy_board_clone_hint">左上の Rockchip チップの隣に RAM チップが 1 つだけある基板はクローンです。R36S-V12 と印刷されていても同じです（本物の V12 には 2 つあります）。名前は dArkOS のものです。ZyperOS で動かした例はまだありません。</string>
+    <string name="zy_board_group_motor">振動モーター</string>
+    <string name="zy_motor_title">このR36Sに追加した振動モーター</string>
+    <string name="zy_motor_off">自分またはお店で内部に取り付けた場合のみ。これがないと、ずっと回り続けます。</string>
+    <string name="zy_motor_on">ゲームが振動するときだけ回り、それ以外は止まっています。</string>
     <string name="zy_board_not_sure">わからない</string>
     <string name="zy_board_not_sure_desc">何も書き込みません。カードは標準のパネル %1$s を動かします。</string>
     <string name="zy_board_panel">パネル %1$s</string>

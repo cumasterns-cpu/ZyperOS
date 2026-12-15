@@ -1,0 +1,49 @@
+/dts-v1/;
+/plugin/;
+
+/*
+ * A genuine R36S with a rumble motor added by its owner: the motor wired to
+ * GPIO0_B7, the line the Powkiddy RGB20S's motor has on the same board
+ * design (board-rgb20s.dts), driven by PWM0. r36s-boot.txt's zy_board=motor
+ * lays it on the tree after the panel's overlay (boot-slots.cmd); ZyperOS
+ * Installer writes that line when the player ticks the motor on an R36S
+ * board.
+ *
+ * On the genuine tree GPIO0_B7 is vcc_host, the OTG port's 5 V switch, held
+ * high from the start, so an added motor runs as long as the handheld is on
+ * (trevorcdzrpg's R36S, ZyperOS 1.1.1, 2026-12-14; the RGB20S overlay on
+ * 1.1.2-rc.2 stopped it there). The same parts as the RGB20S's overlay,
+ * from the same trees, and nothing else: vcc_host off, which frees the pin
+ * for PWM0 (px30.dtsi's pwm0_pin); the OTG controller's vbus-supply a fixed
+ * 5 V with no switch in its place; PWM0 on and the joypad's rumble on it,
+ * which makes the joypad a force-feedback device that Diatom and the
+ * launcher find (diatom/port/pixel2.c, src/device/pixel2.c). The model
+ * stays the R36S's.
+ */
+&{/} {
+	vbus_otg: regulator-vbus-otg {
+		compatible = "regulator-fixed";
+		regulator-name = "vbus_otg";
+		regulator-min-microvolt = <5000000>;
+		regulator-max-microvolt = <5000000>;
+	};
+};
+
+&vcc_host {
+	status = "disabled";
+};
+
+&usb20_otg {
+	vbus-supply = <&vbus_otg>;
+};
+
+&pwm0 {
+	status = "okay";
+};
+
+&joypad {
+	pwms = <&pwm0 0 200000000 0>;
+	pwm-names = "enable";
+	rumble-boost-weak = <0>;
+	rumble-boost-strong = <0>;
+};

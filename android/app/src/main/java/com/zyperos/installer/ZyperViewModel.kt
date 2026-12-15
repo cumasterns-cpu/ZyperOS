@@ -33,6 +33,8 @@ data class UiState(
     val mode: InstallMode = InstallMode.ERASE_INSTALL,
     /** The R36S's board, or null for Not sure: the card's own default panel */
     val board: InstallerData.Board? = null,
+    /** A rumble motor its owner added, ticked beside a board that can take one (motorFits) */
+    val motor: Boolean = false,
     val stage: Stage? = null,
     val done: Long = 0,
     val total: Long = -1,
@@ -61,11 +63,25 @@ class ZyperViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun selectHandheld(h: InstallerData.Handheld) =
-        _state.update { it.copy(handheld = h, board = null, prepared = null, error = null) }
+        _state.update { it.copy(handheld = h, board = null, motor = false, prepared = null, error = null) }
 
     fun selectMode(m: InstallMode) = _state.update { it.copy(mode = m, prepared = null, error = null) }
 
     fun selectBoard(b: InstallerData.Board?) = _state.update { it.copy(board = b, prepared = null, error = null) }
+
+    fun toggleMotor() = _state.update { it.copy(motor = !it.motor, prepared = null, error = null) }
+
+    /** The board picked, or Not sure's row for none: the one whose motor row shows */
+    fun boardShown(s: UiState): InstallerData.Board? = s.board ?: data.r36s.boards.firstOrNull { it.value() == null }
+
+    /**
+     * The board the write takes: the one picked (null for Not sure, which writes nothing), with the
+     * motor its owner added when that is ticked on a board that can take one (r36s.rs's pick)
+     */
+    private fun picked(s: UiState): InstallerData.Board? {
+        val shown = boardShown(s)
+        return if (s.motor && shown != null && shown.motorFits()) shown.withMotor(data.r36s.motor) else s.board
+    }
 
     fun consumeLaunch() = _state.update { it.copy(launch = false) }
 
@@ -105,7 +121,7 @@ class ZyperViewModel(app: Application) : AndroidViewModel(app) {
     fun fromRelease() {
         val s = _state.value
         val h = s.handheld ?: return
-        val board = s.board
+        val board = picked(s)
         val app = getApplication<Application>()
         start {
             val release = Releases.mine(data)
@@ -128,7 +144,7 @@ class ZyperViewModel(app: Application) : AndroidViewModel(app) {
     fun fromFile(uri: Uri) {
         val s = _state.value
         val h = s.handheld ?: return
-        val board = s.board
+        val board = picked(s)
         val app = getApplication<Application>()
         start {
             var name: String? = null

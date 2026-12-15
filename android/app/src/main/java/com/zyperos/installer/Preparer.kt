@@ -101,9 +101,9 @@ object Preparer {
         val closed = if (handheld.closed) ClosedLists.ofImage(image, data) else emptyList()
         val files = fetchClosed(context, closed, data, progress)
 
-        // The R36S's board lines: a panel or a clone board and the handheld it names, or nothing
-        // for the card's own default
-        val picked = board?.takeIf { handheld.boards && it.value() != null }
+        // The R36S's board lines: a panel or a clone board and the handheld it names, and its parts
+        // or a motor its owner added; nothing for the card's own default with no motor
+        val picked = board?.takeIf { handheld.boards && (it.value() != null || it.parts != null) }
         val dir = workDir(context).apply { mkdirs() }
         val head = File(dir, "head-${System.currentTimeMillis()}.img")
         try {

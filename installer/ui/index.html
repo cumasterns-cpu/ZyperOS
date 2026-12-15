@@ -85,6 +85,20 @@
 	     its card drives (app.js, renderBoards(); the list is r36s.rs's) -->
 	<section class="step" data-step="board" hidden>
 		<div id="boards"></div>
+		<!-- A rumble motor the owner added to a genuine R36S, on the line the
+		     Powkiddy RGB20S has its own: zy_board=motor (app.js,
+		     renderMotor(); r36s.rs, MOTOR). Off until clicked; only for a
+		     board that can take one -->
+		<div class="group" id="motor-group" hidden>
+			<h2>Rumble motor</h2>
+			<div class="list">
+				<button class="row" id="motor-row" role="switch" aria-checked="false">
+					<span class="mark-glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 7h8v10H8z M5 9.5v5 M19 9.5v5 M3 11v2 M21 11v2"/></svg></span>
+					<span class="text"><b>A rumble motor added to this R36S</b><span id="motor-what">Only if you or a shop fitted one inside it.</span></span>
+					<span class="value" id="motor-value">Off</span>
+				</button>
+			</div>
+		</div>
 		<p class="hint">If the screen stays black, pick another board and install again.</p>
 	</section>
 

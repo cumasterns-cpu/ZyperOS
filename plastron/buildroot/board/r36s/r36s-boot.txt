@@ -63,6 +63,14 @@
 #zy_panel=rgb20s
 #zy_board=rgb20s
 #
+# A RUMBLE MOTOR YOU ADDED to your R36S, wired to GPIO0_B7 as the RGB20S
+# has its own? Take the # off this line, so the motor is still until a game
+# rumbles (without it the motor runs from the start). ZyperOS Installer
+# writes it when you tick the motor. It goes with a zy_panel line, never
+# with a zy_clone or another zy_board line. ZyperOS's docs/devices/r36s.md,
+# "An R36S with a motor added".
+#zy_board=motor
+#
 # The panels' overlays are in overlays/ on this partition (panel-0.dtbo ...
 # panel-4.dtbo, panel-4v22.dtbo, the R36S Plus's panel-plus.dtbo and the
 # RGB20S's panel-rgb20s.dtbo). For
