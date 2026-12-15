@@ -5,13 +5,14 @@
 // password and hands back the open disk, so the installer never runs as root.
 //
 // Windows: the installer runs as administrator (its manifest), and every
-// volume on the card is locked or dismounted first, found by disk rather
-// than by drive letter: a volume without a letter is still mounted, and
-// Windows refuses writes into a mounted volume's sectors.
+// volume on the card is locked, or dismounted and taken offline, first,
+// found by disk rather than by drive letter: a volume without a letter is
+// still mounted, and Windows refuses writes into a mounted volume's sectors.
 //
 // Linux: the window never runs as root. The installer runs itself again
 // through pkexec in a helper mode with no window (helper.rs), and that opens
-// the card here, directly.
+// the card here, directly, with its partitions unmounted and the card held
+// exclusively, so none can be mounted again while it is written.
 
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom, Write};
@@ -235,14 +236,27 @@ mod linux {
         rest.is_empty() || number.is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
     }
 
+    /// The card held exclusively (O_EXCL) while it is open: the kernel then
+    /// refuses to mount any of its partitions, whoever asks (a desktop's
+    /// automount, a file manager). Unmounted once, a partition could be
+    /// mounted again while the card was written, and Linux's FAT marks its
+    /// volume in use as it mounts it, at byte 37 of a FAT16 boot sector: a
+    /// card on Linux read back wrong there, at the start of its boot
+    /// partition plus 37 (2026-12-14). A loop disk shows both: a FAT16
+    /// partition mounted read-write has that byte at 01 until it is
+    /// unmounted, and with the disk open O_EXCL the mount fails as busy.
     pub fn open(dev: &str) -> Result<DeviceCard, String> {
         unmount(dev)?;
         let file = std::fs::OpenOptions::new()
             .read(true)
             .write(true)
-            .custom_flags(libc::O_SYNC)
+            .custom_flags(libc::O_SYNC | libc::O_EXCL)
             .open(dev)
-            .map_err(|e| format!("Opening {dev}: {e}"))?;
+            .map_err(|e| match e.raw_os_error() {
+                // A partition mounted again since the unmount above
+                Some(libc::EBUSY) => format!("{} Close anything that has {} open, and try again.", BUSY, dev),
+                _ => format!("Opening {dev}: {e}"),
+            })?;
         Ok(DeviceCard { file })
     }
 }
@@ -253,7 +267,8 @@ mod windows_volumes {
     use windows::Win32::Foundation::{CloseHandle, HANDLE};
     use windows::Win32::Storage::FileSystem::{
         CreateFileW, FindFirstVolumeW, FindNextVolumeW, FindVolumeClose, FILE_FLAGS_AND_ATTRIBUTES,
-        FILE_GENERIC_READ, FILE_GENERIC_WRITE, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING,
+        FILE_GENERIC_READ, FILE_GENERIC_WRITE, FILE_SHARE_READ, FILE_SHARE_WRITE, IOCTL_VOLUME_OFFLINE,
+        IOCTL_VOLUME_ONLINE, OPEN_EXISTING,
     };
     use windows::Win32::System::Ioctl::{FSCTL_DISMOUNT_VOLUME, FSCTL_LOCK_VOLUME, FSCTL_UNLOCK_VOLUME};
     use windows::Win32::System::IO::DeviceIoControl;
@@ -262,7 +277,8 @@ mod windows_volumes {
     /// winioctl.h's value, which this version of the windows crate leaves out
     const IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS: u32 = 0x0056_0000;
 
-    pub struct Locked(Vec<HANDLE>);
+    /// The card's volumes held, each with whether it was taken offline
+    pub struct Locked(Vec<(HANDLE, bool)>);
 
     impl Locked {
         /// Another set of locks, held with these until the card closes
@@ -273,9 +289,12 @@ mod windows_volumes {
 
     impl Drop for Locked {
         fn drop(&mut self) {
-            for &h in &self.0 {
+            for &(h, offline) in &self.0 {
                 let mut n = 0u32;
                 unsafe {
+                    if offline {
+                        let _ = DeviceIoControl(h, IOCTL_VOLUME_ONLINE, None, 0, None, 0, Some(&mut n), None);
+                    }
                     let _ = DeviceIoControl(h, FSCTL_UNLOCK_VOLUME, None, 0, None, 0, Some(&mut n), None);
                     let _ = CloseHandle(h);
                 }
@@ -309,13 +328,15 @@ mod windows_volumes {
         (0..count.min(21)).any(|i| (buf[1 + 3 * i] & 0xffff_ffff) as u32 == disk)
     }
 
-    /// Every volume on the disk locked or, failing that, dismounted.
+    /// Every volume on the disk locked or, failing that, dismounted and taken
+    /// offline.
     pub fn lock(disk: u32) -> Result<Locked, String> {
         lock_volumes(disk, true)
     }
 
-    /// The volumes on the disk not locked already, locked or dismounted: one
-    /// that is ours already won't open again, and is passed over.
+    /// The volumes on the disk not held already, locked or dismounted and
+    /// taken offline: one that is ours already won't open again, and is
+    /// passed over.
     pub fn lock_new(disk: u32) -> Locked {
         lock_volumes(disk, false).unwrap_or(Locked(Vec::new()))
     }
@@ -352,10 +373,23 @@ mod windows_volumes {
                 let mut n = 0u32;
                 let lock = unsafe { DeviceIoControl(h, FSCTL_LOCK_VOLUME, None, 0, None, 0, Some(&mut n), None) }.is_ok();
                 let dismount = unsafe { DeviceIoControl(h, FSCTL_DISMOUNT_VOLUME, None, 0, None, 0, Some(&mut n), None) }.is_ok();
-                locked.0.push(h);
-                // Either lets the writes in; with neither, Windows would refuse
-                // them partway through
-                if !lock && !dismount && all {
+                // A volume something has a file open on (an Explorer window,
+                // an antivirus) can't be locked, only dismounted, and a
+                // dismounted volume is mounted again by the next thing that
+                // opens it: its file system then writes into the card while
+                // it is written. A FAT marks its volume in use at byte 37 of
+                // its boot sector as it is mounted (the same mount on Linux
+                // made a card read back wrong there, 2026-12-14). Taken
+                // offline with the handle that dismounted it, it stays
+                // dismounted (Microsoft's IOCTL_VOLUME_OFFLINE) until the
+                // card is closed.
+                let offline = !lock
+                    && dismount
+                    && unsafe { DeviceIoControl(h, IOCTL_VOLUME_OFFLINE, None, 0, None, 0, Some(&mut n), None) }.is_ok();
+                locked.0.push((h, offline));
+                // Either keeps everything else out; with neither, Windows would
+                // mount the volume again or refuse the writes partway through
+                if !lock && !offline && all {
                     break Err("Couldn't lock the card. Close anything that has it open, and try again.".into());
                 }
             }
