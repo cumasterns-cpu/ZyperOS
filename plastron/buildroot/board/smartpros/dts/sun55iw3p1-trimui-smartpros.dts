@@ -113,11 +113,12 @@
 		/*
 		 * With no ID that matches, TrimUI's U-Boot takes the ft8756 when
 		 * its PCB type, PB11's level (input, pulled down), is 1, and the
-		 * er68576 otherwise
+		 * er68576 otherwise. The pull-down is the GPIO's own flag, not a
+		 * pinctrl state on this node: this BSP's pin controller is strict,
+		 * so a pin the node's pinctrl took is refused to its GPIO request
+		 * (-EINVAL), and the panel never probed
 		 */
-		panel-id-fallback-gpios = <&pio PB 11 GPIO_ACTIVE_HIGH>;
-		pinctrl-names = "default";
-		pinctrl-0 = <&panel_pcb_type>;
+		panel-id-fallback-gpios = <&pio PB 11 (GPIO_ACTIVE_HIGH | GPIO_PULL_DOWN)>;
 		panel-init-sequence = [
 			15 00 02 00 00
 			39 00 04 ff 87 56 01
@@ -1480,13 +1481,6 @@
 	uart7_pins_b: uart7_pins@1 {
 		pins = "PK13";
 		function = "gpio_in";
-	};
-
-	/* PB11, the PCB type TrimUI's U-Boot reads: an input, pulled down */
-	panel_pcb_type: panel-pcb-type {
-		pins = "PB11";
-		function = "gpio_in";
-		bias-pull-down;
 	};
 
 	/*

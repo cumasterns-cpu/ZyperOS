@@ -202,7 +202,7 @@ Subject: [PATCH] A diagnostic boot loader for the TrimUI Smart Pro S, which has
 +	for (n = 0; n < len; n++)
 +		needle[n] = enc[n] - 1;
 +
-+	s += snprintf(s, e - s, "card=smartpros.try.5\n");
++	s += snprintf(s, e - s, "card=smartpros.try.6\n");
 +	s += snprintf(s, e - s, "stage=0x%02x %s\n", stage, zy_stage_name(stage));
 +	if (t & 0x8000)
 +		s += snprintf(s, e - s, "panic=1 panic_time_s=%u.%u\n", (t & 0x7fff) / 10, (t & 0x7fff) % 10);
