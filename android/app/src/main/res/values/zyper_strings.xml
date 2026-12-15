@@ -13,8 +13,10 @@
     <string name="zy_step_action">What to do</string>
     <string name="zy_mode_erase">Erase and install</string>
     <string name="zy_mode_erase_desc">The latest ZyperOS on a fresh card. Everything on the card is erased.</string>
+    <string name="zy_mode_erase_desc_own">ZyperOS %1$s on a fresh card. Everything on the card is erased.</string>
     <string name="zy_mode_update">Update card</string>
     <string name="zy_mode_update_desc">The latest ZyperOS on this handheld\'s ZyperOS card. Your games, saves and settings stay.</string>
+    <string name="zy_mode_update_desc_own">ZyperOS %1$s on this handheld\'s ZyperOS card. Your games, saves and settings stay.</string>
     <string name="zy_mode_image">Image file</string>
     <string name="zy_mode_image_desc">A ZyperOS image on this phone (.img or .img.xz). Everything on the card is erased.</string>
 
@@ -57,6 +59,7 @@
     <string name="zy_err_read_back">The image\'s boot partition didn\'t read back as written (%1$s). Nothing was written.</string>
     <string name="zy_err_checksum">The download can\'t be checked: %1$s. Try again. Nothing was written.</string>
     <string name="zy_err_no_image">The latest ZyperOS release has no image for the %1$s.</string>
+    <string name="zy_err_no_image_own">ZyperOS %1$s has no image for the %2$s.</string>
     <string name="zy_err_not_an_image">%1$s isn\'t a card image. Choose a .img or .img.xz file.</string>
     <string name="zy_err_other">Something went wrong: %1$s. Nothing was written.</string>
     <string name="zy_err_update_refused">Nothing was written. %1$s</string>

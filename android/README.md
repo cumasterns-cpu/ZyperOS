@@ -28,7 +28,10 @@ or newer, and a USB card reader: the phone's own card slot can't be written.
 2. **What to do:**
    - **Erase and install:** the latest release's image for the handheld,
      downloaded and used only when the release's `SHA256SUMS` names it and it
-     is exactly its size and its sum.
+     is exactly its size and its sum. A release candidate's or a test kit's
+     app (`1.1.2-rc.2`, `1.0.6-kit.2`) writes its own release's image
+     instead, as the desktop installer of that version does: GitHub never
+     makes a pre-release the latest.
    - **Update card:** the same image, written from its bootloader through its
      system partition only, after the card's own partition table and boot
      partition's name say it is this handheld's ZyperOS card (the desktop's

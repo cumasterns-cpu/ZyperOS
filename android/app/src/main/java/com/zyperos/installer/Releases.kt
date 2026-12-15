@@ -3,6 +3,7 @@ package com.zyperos.installer
 import com.zyperos.installer.core.CoreException
 import com.zyperos.installer.core.InstallerData
 import com.zyperos.installer.core.Json
+import com.zyperos.installer.core.ReleaseTag
 import com.zyperos.installer.core.Sums
 import eu.depau.etchdroid.BuildConfig
 import java.io.ByteArrayOutputStream
@@ -30,9 +31,9 @@ data class Release(val tag: String, val assets: List<ReleaseAsset>) {
 typealias Bytes = (Long, Long) -> Unit
 
 /**
- * ZyperOS's releases on GitHub, as the desktop installer's release.rs reads them: the latest
- * release, its SHA256SUMS, and an image downloaded against it. An image is used only when the
- * sums name it and it is exactly its size and its sum: there is no unchecked image.
+ * ZyperOS's releases on GitHub, as the desktop installer's release.rs reads them: the release
+ * this app writes, its SHA256SUMS, and an image downloaded against it. An image is used only when
+ * the sums name it and it is exactly its size and its sum: there is no unchecked image.
  */
 object Releases {
     private val USER_AGENT = "ZyperOS-Installer-Android/" + BuildConfig.VERSION_NAME
@@ -69,18 +70,27 @@ object Releases {
         }
     }
 
-    /** The repository's latest release: the one System Update and the desktop installer read too */
-    fun latest(data: InstallerData): Release {
+    /**
+     * The release this app writes (ReleaseTag): a release's app the repository's latest, the one
+     * System Update and the desktop installer read too; a release candidate's or a test kit's app
+     * its own release, as the desktop installer of that version does
+     */
+    fun mine(data: InstallerData): Release = forVersion(data, BuildConfig.VERSION_NAME)
+
+    /** The release an app of [version] writes */
+    fun forVersion(data: InstallerData, version: String): Release {
         val text = String(
-            fetchBytes("https://api.github.com/repos/${data.repo}/releases/latest", 4L shl 20, "application/vnd.github+json"),
+            fetchBytes(ReleaseTag.url(data.repo, version), 4L shl 20, "application/vnd.github+json"),
             Charsets.UTF_8
         )
         val json = Json.obj(Json.parse(text), "the release")
+        val tag = Json.str(json, "tag_name")
+        ReleaseTag.check(version, tag, json["draft"] == true)
         val assets = Json.list(json["assets"], "assets").map {
             val a = Json.obj(it, "an asset")
             ReleaseAsset(Json.str(a, "name"), Json.str(a, "browser_download_url"), Json.num(a, "size"))
         }
-        return Release(Json.str(json, "tag_name"), assets)
+        return Release(tag, assets)
     }
 
     /** The checksum the release's SHA256SUMS gives [asset]: none, and the image isn't used */

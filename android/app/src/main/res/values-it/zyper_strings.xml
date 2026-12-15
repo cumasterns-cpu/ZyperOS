@@ -13,8 +13,10 @@
     <string name="zy_step_action">Cosa fare</string>
     <string name="zy_mode_erase">Cancella e installa</string>
     <string name="zy_mode_erase_desc">L\'ultimo ZyperOS su una scheda nuova. Tutto ciò che c\'è sulla scheda viene cancellato.</string>
+    <string name="zy_mode_erase_desc_own">ZyperOS %1$s su una scheda nuova. Tutto ciò che c\'è sulla scheda viene cancellato.</string>
     <string name="zy_mode_update">Aggiorna scheda</string>
     <string name="zy_mode_update_desc">L\'ultimo ZyperOS sulla scheda ZyperOS di questa console. I tuoi giochi, salvataggi e impostazioni restano.</string>
+    <string name="zy_mode_update_desc_own">ZyperOS %1$s sulla scheda ZyperOS di questa console. I tuoi giochi, salvataggi e impostazioni restano.</string>
     <string name="zy_mode_image">File immagine</string>
     <string name="zy_mode_image_desc">Un\'immagine di ZyperOS su questo telefono (.img o .img.xz). Tutto ciò che c\'è sulla scheda viene cancellato.</string>
 
@@ -57,6 +59,7 @@
     <string name="zy_err_read_back">La partizione di avvio dell\'immagine non è stata riletta come scritta (%1$s). Non è stato scritto nulla.</string>
     <string name="zy_err_checksum">Impossibile controllare il download: %1$s. Riprova. Non è stato scritto nulla.</string>
     <string name="zy_err_no_image">L\'ultima versione di ZyperOS non ha un\'immagine per %1$s.</string>
+    <string name="zy_err_no_image_own">ZyperOS %1$s non ha un\'immagine per %2$s.</string>
     <string name="zy_err_not_an_image">%1$s non è un\'immagine di scheda. Scegli un file .img o .img.xz.</string>
     <string name="zy_err_other">Qualcosa è andato storto: %1$s. Non è stato scritto nulla.</string>
     <string name="zy_err_update_refused">Non è stato scritto nulla. %1$s</string>

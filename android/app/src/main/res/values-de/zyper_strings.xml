@@ -13,8 +13,10 @@
     <string name="zy_step_action">Was tun</string>
     <string name="zy_mode_erase">Löschen und installieren</string>
     <string name="zy_mode_erase_desc">Das neueste ZyperOS auf einer frischen Karte. Alles auf der Karte wird gelöscht.</string>
+    <string name="zy_mode_erase_desc_own">ZyperOS %1$s auf einer frischen Karte. Alles auf der Karte wird gelöscht.</string>
     <string name="zy_mode_update">Karte aktualisieren</string>
     <string name="zy_mode_update_desc">Das neueste ZyperOS auf der ZyperOS-Karte dieses Handhelds. Deine Spiele, Spielstände und Einstellungen bleiben erhalten.</string>
+    <string name="zy_mode_update_desc_own">ZyperOS %1$s auf der ZyperOS-Karte dieses Handhelds. Deine Spiele, Spielstände und Einstellungen bleiben erhalten.</string>
     <string name="zy_mode_image">Image-Datei</string>
     <string name="zy_mode_image_desc">Ein ZyperOS-Image auf diesem Handy (.img oder .img.xz). Alles auf der Karte wird gelöscht.</string>
 
@@ -57,6 +59,7 @@
     <string name="zy_err_read_back">Die Boot-Partition des Images wurde nicht so zurückgelesen, wie sie geschrieben wurde (%1$s). Es wurde nichts geschrieben.</string>
     <string name="zy_err_checksum">Der Download kann nicht geprüft werden: %1$s. Versuche es erneut. Es wurde nichts geschrieben.</string>
     <string name="zy_err_no_image">Das neueste ZyperOS-Release hat kein Image für %1$s.</string>
+    <string name="zy_err_no_image_own">ZyperOS %1$s hat kein Image für %2$s.</string>
     <string name="zy_err_not_an_image">%1$s ist kein Karten-Image. Wähle eine .img- oder .img.xz-Datei.</string>
     <string name="zy_err_other">Etwas ist schiefgelaufen: %1$s. Es wurde nichts geschrieben.</string>
     <string name="zy_err_update_refused">Es wurde nichts geschrieben. %1$s</string>

@@ -13,8 +13,10 @@
     <string name="zy_step_action">Việc cần làm</string>
     <string name="zy_mode_erase">Xóa và cài đặt</string>
     <string name="zy_mode_erase_desc">ZyperOS mới nhất trên thẻ mới. Mọi thứ trên thẻ sẽ bị xóa.</string>
+    <string name="zy_mode_erase_desc_own">ZyperOS %1$s trên thẻ mới. Mọi thứ trên thẻ sẽ bị xóa.</string>
     <string name="zy_mode_update">Cập nhật thẻ</string>
     <string name="zy_mode_update_desc">ZyperOS mới nhất trên thẻ ZyperOS của máy này. Trò chơi, bản lưu và cài đặt vẫn được giữ.</string>
+    <string name="zy_mode_update_desc_own">ZyperOS %1$s trên thẻ ZyperOS của máy này. Trò chơi, bản lưu và cài đặt vẫn được giữ.</string>
     <string name="zy_mode_image">Tệp ảnh đĩa</string>
     <string name="zy_mode_image_desc">Một ảnh đĩa ZyperOS trên điện thoại này (.img hoặc .img.xz). Mọi thứ trên thẻ sẽ bị xóa.</string>
 
@@ -57,6 +59,7 @@
     <string name="zy_err_read_back">Đọc lại phân vùng khởi động của ảnh đĩa không khớp với lúc ghi (%1$s). Chưa ghi gì.</string>
     <string name="zy_err_checksum">Không kiểm tra được bản tải: %1$s. Hãy thử lại. Chưa ghi gì.</string>
     <string name="zy_err_no_image">Bản phát hành ZyperOS mới nhất không có ảnh đĩa cho %1$s.</string>
+    <string name="zy_err_no_image_own">ZyperOS %1$s không có ảnh đĩa cho %2$s.</string>
     <string name="zy_err_not_an_image">%1$s không phải ảnh đĩa của thẻ. Hãy chọn tệp .img hoặc .img.xz.</string>
     <string name="zy_err_other">Đã xảy ra lỗi: %1$s. Chưa ghi gì.</string>
     <string name="zy_err_update_refused">Chưa ghi gì. %1$s</string>

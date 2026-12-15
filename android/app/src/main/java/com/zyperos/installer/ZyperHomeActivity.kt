@@ -51,11 +51,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.zyperos.installer.core.InstallerData
+import com.zyperos.installer.core.ReleaseTag
 import com.zyperos.installer.ui.Design
 import com.zyperos.installer.ui.Lexend
 import com.zyperos.installer.ui.ZyColors
 import com.zyperos.installer.ui.zyColorScheme
 import com.zyperos.installer.ui.zyTypography
+import eu.depau.etchdroid.BuildConfig
 import eu.depau.etchdroid.R
 import eu.depau.etchdroid.ui.AboutActivity
 import eu.depau.etchdroid.ui.MainActivity
@@ -223,12 +225,21 @@ class ZyperHomeActivity : ComponentActivity() {
     @Composable
     private fun ActionStep(s: UiState, z: ZyColors) {
         Step(stringResource(R.string.zy_step_action), z) {
+            // A release candidate's or a test kit's app writes its own version, not the latest (ReleaseTag)
+            val version = BuildConfig.VERSION_NAME
+            val own = ReleaseTag.own(version) != null
             for ((mode, title, line) in listOf(
-                Triple(InstallMode.ERASE_INSTALL, R.string.zy_mode_erase, R.string.zy_mode_erase_desc),
-                Triple(InstallMode.UPDATE_CARD, R.string.zy_mode_update, R.string.zy_mode_update_desc),
-                Triple(InstallMode.IMAGE_FILE, R.string.zy_mode_image, R.string.zy_mode_image_desc),
+                Triple(
+                    InstallMode.ERASE_INSTALL, R.string.zy_mode_erase,
+                    if (own) stringResource(R.string.zy_mode_erase_desc_own, version) else stringResource(R.string.zy_mode_erase_desc),
+                ),
+                Triple(
+                    InstallMode.UPDATE_CARD, R.string.zy_mode_update,
+                    if (own) stringResource(R.string.zy_mode_update_desc_own, version) else stringResource(R.string.zy_mode_update_desc),
+                ),
+                Triple(InstallMode.IMAGE_FILE, R.string.zy_mode_image, stringResource(R.string.zy_mode_image_desc)),
             )) {
-                Choice(z, s.mode == mode, stringResource(title), stringResource(line), enabled = !s.busy) { vm.selectMode(mode) }
+                Choice(z, s.mode == mode, stringResource(title), line, enabled = !s.busy) { vm.selectMode(mode) }
             }
         }
     }
@@ -322,7 +333,7 @@ class ZyperHomeActivity : ComponentActivity() {
             }
             s.error?.let { e ->
                 Text(
-                    stringResource(e.res, e.detail),
+                    stringResource(e.res, *e.args.toTypedArray()),
                     color = z.warning, fontFamily = Lexend, fontSize = Design.TYPE_META.sp,
                     modifier = Modifier
                         .fillMaxWidth()

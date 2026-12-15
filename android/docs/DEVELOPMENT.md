@@ -11,7 +11,7 @@ same way, file for file where it can:
 | `core/R36sBoot.java`, `core/BootLines.java` | `r36s.rs`, `carried.rs` | The R36S's board lines in `r36s-boot.txt`, the line naming a handheld another's image carries (`brick-boot.txt`), each read back |
 | `core/ImageHead.java` | `image.rs` `device_of` | Which handheld an image is for, from its boot partition's label |
 | `core/Inquiry.java`, `FlashDrive.kt` | `cards.rs` (`FLASH_DRIVE_VENDOR`) | A handheld's Flash Drive, known by its SCSI inquiry |
-| `Releases.kt`, `core/Sums.java` | `release.rs` | The latest release, its `SHA256SUMS`, a download checked against it |
+| `Releases.kt`, `core/ReleaseTag.java`, `core/Sums.java` | `release.rs` (`kit_tag`, `release_for`) | The release the app writes (the latest, or a release candidate's or a test kit's own), its `SHA256SUMS`, a download checked against it |
 | `Preparer.kt` | `install.rs` `write_here` | The image made ready: closed files, board line, read back |
 | `ImageProvider.kt` | `closed.rs` `Overlay`, `image.rs` `open` | The edited boot partition, then the rest of the image unpacked as it is read |
 | `CardHold.kt` | `device.rs` (eject) | The card left alone after the write |

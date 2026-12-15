@@ -7,6 +7,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.zyperos.installer.core.CoreException
 import com.zyperos.installer.core.InstallerData
+import com.zyperos.installer.core.ReleaseTag
+import eu.depau.etchdroid.BuildConfig
 import eu.depau.etchdroid.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,7 +24,9 @@ import java.io.IOException
 enum class InstallMode { ERASE_INSTALL, UPDATE_CARD, IMAGE_FILE }
 
 /** What went wrong, in the player's language: a sentence and what it names */
-data class UiError(val res: Int, val detail: String)
+data class UiError(val res: Int, val args: List<String>) {
+    constructor(res: Int, detail: String) : this(res, listOf(detail))
+}
 
 data class UiState(
     val handheld: InstallerData.Handheld? = null,
@@ -97,14 +101,14 @@ class ZyperViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** The latest release's image for the handheld, downloaded against its checksum, made ready */
+    /** The image of the release this app writes, for the handheld, downloaded against its checksum, made ready */
     fun fromRelease() {
         val s = _state.value
         val h = s.handheld ?: return
         val board = s.board
         val app = getApplication<Application>()
         start {
-            val release = Releases.latest(data)
+            val release = Releases.mine(data)
             // A handheld another's image carries (the Brick Pro) is written with that image
             val asset = release.imageFor(data.imageOf(h)) ?: throw NoImage(h.name)
             val sum = Releases.sumFor(data, release, asset)
@@ -192,7 +196,9 @@ class ZyperViewModel(app: Application) : AndroidViewModel(app) {
             },
             e.detail,
         )
-        is NoImage -> UiError(R.string.zy_err_no_image, e.message ?: "")
+        is NoImage -> ReleaseTag.own(BuildConfig.VERSION_NAME)
+            ?.let { UiError(R.string.zy_err_no_image_own, listOf(BuildConfig.VERSION_NAME, e.message ?: "")) }
+            ?: UiError(R.string.zy_err_no_image, e.message ?: "")
         is NotAnImage -> UiError(R.string.zy_err_not_an_image, e.message ?: "")
         else -> UiError(R.string.zy_err_other, e.message ?: e.javaClass.simpleName)
     }
