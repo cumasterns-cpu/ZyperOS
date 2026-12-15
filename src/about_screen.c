@@ -93,6 +93,10 @@ static const struct { const char *who, *handheld; } ABOUT_HANDHELD_THANKS[] = {
 	{ "Ben-Igel", "TrimUI Smart Pro" },       /* the first Smart Pro tester */
 	{ "vibeveloper", "BatleXP G350" },        /* the G350 port, tried on their unit (#695) */
 	{ "nbsimmons", "BatleXP G350" },          /* the G350's rumble pin and speaker findings (#693, #694) */
+	{ "fededonna", "TrimUI Smart Pro S, Brick" },
+	        /* the Smart Pro S from a dark screen to the menu, one test card
+	         * after another, each with its logs; Brick and Brick Pro tests */
+	{ "Joshua", "TrimUI Brick" },             /* the rc.1 and rc.2 Brick Hammer reports, Stardew's cut, the new GPU driver's first test */
 	{ NULL, NULL }
 };
 
