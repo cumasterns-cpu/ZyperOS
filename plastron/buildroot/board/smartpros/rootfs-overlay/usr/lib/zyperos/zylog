@@ -133,12 +133,11 @@ hw() {
 	echo "== interrupts"; cat /proc/interrupts 2>&1
 	echo "== sound"; cat /proc/asound/cards /proc/asound/pcm 2>&1
 	for s in /proc/asound/card*/pcm*p/sub0/status; do echo "$s: $(cat $s 2> /dev/null | head -1)"; done
-	echo "== wifi and network"
-	for n in /sys/class/net/*; do echo "${n##*/} $(cat $n/operstate $n/address 2> /dev/null | tr '\n' ' ')"; done
+	echo "== wifi and network (no names, addresses or networks: the log is shared)"
+	for n in /sys/class/net/*; do echo "${n##*/} $(cat $n/operstate 2> /dev/null) ipv4=$(ip -4 addr show ${n##*/} 2> /dev/null | grep -c ' inet ')"; done
 	cat /proc/net/wireless 2>&1
 	for r in /sys/class/rfkill/*; do echo "$r $(cat $r/name $r/type $r/state $r/soft $r/hard 2> /dev/null | tr '\n' ' ')"; done
-	ip addr 2>&1
-	wpa_cli -i wlan0 status 2>&1 | head -20
+	wpa_cli -i wlan0 status 2>&1 | grep -E '^(wpa_state|key_mgmt|freq|Failed|Could not)' 
 	echo "== battery and power"
 	for p in /sys/class/power_supply/*; do echo "-- $p"; cat $p/uevent 2>&1; done
 	echo "== thermal"; for t in /sys/class/thermal/thermal_zone*; do echo "$t $(cat $t/type $t/temp 2> /dev/null | tr '\n' ' ')"; done
