@@ -79,6 +79,10 @@ static void   (*g_after_rename)(const char *from, const char *to, bool tidied);
 static char  *(*g_art_wanted)(size_t *len, char *why, size_t wn);
 static hare_art_fn g_art_match, g_art_crc, g_art_nointro;
 static void   (*g_after_write)(const char *abs);
+/* Share Games' receiving end (hare_set_share), while set */
+static hare_share g_share;
+static bool       g_share_on;
+static char       g_share_token[TOKEN_LEN + 1];
 static char  *(*g_albums_wanted)(size_t *len, char *why, size_t wn);
 static char  *(*g_albums_pick)(int id, const char *json, size_t n,
                                size_t *len, char *why, size_t wn);
@@ -691,6 +695,18 @@ void hare_set_albums(char *(*wanted)(size_t *len, char *why, size_t wn),
 }
 
 void hare_set_after_write(void (*fn)(const char *abs)) { g_after_write = fn; }
+
+void hare_set_share(const hare_share *share)
+{
+	memset(&g_share, 0, sizeof g_share);
+	memset(g_share_token, 0, sizeof g_share_token);
+	g_share_on = share && share->token && strlen(share->token) == TOKEN_LEN &&
+	             share->route && share->allowed;
+	if (!g_share_on) return;
+	g_share = *share;
+	memcpy(g_share_token, share->token, TOKEN_LEN);
+	g_share.token = g_share_token;
+}
 
 void hare_set_captive(const char *addr)
 {
@@ -2187,6 +2203,7 @@ static void put_kept_done(httpd_req *r, kept_up *k, long trail)
 	k->done = true;
 	note_write(k->abs);
 	if (g_after_write) g_after_write(k->abs);
+	if (g_share_on && g_share.placed) g_share.placed(k->abs);
 	note(T(S_HARE_RECEIVED), base_of(k->abs));
 	reply_placed(r);
 }
@@ -2295,6 +2312,34 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 		clients_note(&g_clients, httpd_peer(r), key, now_ms32());
 	}
 
+	/* Share Games (hare_set_share): its own routes, the sender's sign-in,
+	 * and an upload of a file the player took. Nothing else of File
+	 * Transfer's answers, its page neither. */
+	if (g_share_on) {
+		bool up = !strcmp(path, "/api/upload") && (!strcmp(m, "GET") || !strcmp(m, "DELETE"));
+		bool put = !strcmp(path, "/api/file") && !strcmp(m, "PUT");
+
+		if (!strncmp(path, "/share/", 7)) {
+			g_share.route(r, done);
+			return;
+		}
+		if (strcmp(path, "/api/auth") != 0) {
+			char req[XFER_PATH_MAX], dec[XFER_PATH_MAX];
+			long long size = -1;
+			bool signed_in = session_valid(r);
+
+			/* The path as the share named it: decoded, as xfer_resolve
+			 * reads it after */
+			httpd_query(r, "p", req, sizeof req);
+			if (!signed_in || !(up || put) || !query_num(r, "size", false, &size) ||
+			    !xfer_decode(req, dec, sizeof dec) || !g_share.allowed(dec, size)) {
+				if (!done) httpd_want_body(r, HTTPD_BODY_NONE, NULL);
+				httpd_reply_status(r, signed_in ? 403 : 401, "not a file of this share");
+				return;
+			}
+		}
+	}
+
 	/* The hotspot (hotspot.h): every name is the handheld there, so a
 	 * request for another host is a phone checking for the internet, and
 	 * the way to the page is the answer that opens its sign-in sheet on it
@@ -2318,7 +2363,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 
 	/* ---- the parts that need no session ----------------------------- */
 	if (!done && !strcmp(m, "POST") && !strcmp(path, "/api/auth")) {
-		if (httpd_content_len(r) > 16) {
+		if (httpd_content_len(r) > (g_share_on ? TOKEN_LEN : 16)) {
 			httpd_reply_status(r, 400, "that is not a PIN");
 			return;
 		}
@@ -2335,7 +2380,8 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 			httpd_reply_status(r, 429, "too many wrong PINs - wait a moment");
 			return;
 		}
-		if (n != PIN_LEN || !secret_eq(body, g_pin, PIN_LEN)) {
+		if (g_share_on ? n != TOKEN_LEN || !secret_eq(body, g_share_token, TOKEN_LEN)
+		               : n != PIN_LEN || !secret_eq(body, g_pin, PIN_LEN)) {
 			g_wrong++;
 			if (++g_tries >= MAX_TRIES) {
 				g_locked_until = now_ms32() + LOCKOUT_MS;
@@ -2952,6 +2998,7 @@ static void on_request(httpd_req *r, bool done, void *ctx)
 			}
 			note_write(abs);
 			if (g_after_write) g_after_write(abs);
+			if (g_share_on && g_share.placed) g_share.placed(abs);
 			note(T(S_HARE_RECEIVED), base_of(abs));
 			reply_placed(r);
 		}
@@ -3679,6 +3726,14 @@ void hare_stop(void)
 	g_cable = false;       /* and which link it is */
 	g_card2_slot[0] = '\0'; /* and whether the handheld has a second card */
 	g_card2_system = NULL;
+	hare_set_share(NULL);  /* and whether it is a share's */
+}
+
+long long hare_kept_bytes(const char *abs)
+{
+	kept_up *k = abs ? kept_find(abs) : NULL;
+
+	return k ? kept_have(k) : 0;
 }
 
 const char *hare_pin(void) { return g_pin; }

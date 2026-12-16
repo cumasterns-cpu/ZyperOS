@@ -200,6 +200,35 @@ void hare_set_card2(const char *slot,
                     bool (*system)(const char *folder, const char **name, const char **icon,
                                    unsigned *color));
 
+/* SHARE GAMES' RECEIVING END (src/share.h): the same server, in place of
+ * File Transfer's page, for another handheld sending games. Set before
+ * hare_start; hare_stop forgets it. While it is set, hare answers:
+ *
+ *   /share/...      the share's own routes, as `route` says (the offer, the
+ *                   answer to it): no session, `route` checks who asks
+ *   POST /api/auth  the sender's sign-in, with `token` (TOKEN_LEN hex
+ *                   characters, new for each share) in place of the PIN,
+ *                   the same lockout
+ *   GET and DELETE /api/upload, PUT /api/file   with a session, and only of
+ *                   a file `allowed` says the player took, at that size:
+ *                   every rule of an upload as ever (the card's room, no
+ *                   link followed, a .part renamed only when whole, a
+ *                   broken one kept to go on from)
+ *
+ * and nothing else: not the page, not a listing, a download, a rename, a
+ * move, a delete or a folder made; 403. `placed` hears each file as it is in
+ * place. */
+typedef struct {
+	const char *token;
+	void (*route)(httpd_req *r, bool done);
+	bool (*allowed)(const char *page_path, long long size);
+	void (*placed)(const char *abs);
+} hare_share;
+void hare_set_share(const hare_share *share);
+/* How much of the file at `abs` an upload has put on the card: 0 for none,
+ * its size once in place */
+long long hare_kept_bytes(const char *abs);
+
 /* Called with a file's absolute path once an upload of it is in place, so the
  * launcher can shrink a cover. Unset, nothing is told. */
 void hare_set_after_write(void (*fn)(const char *abs));
