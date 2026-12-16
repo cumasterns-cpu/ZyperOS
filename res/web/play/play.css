@@ -143,6 +143,8 @@
 	--t-zyper-return: 1000ms;
 	--t-tour-reward: 1100ms;
 	--t-tour-pulse: 440ms;
+	--t-plug-in: 600ms;
+	--t-plug-push: 180ms;
 	--t-hold-unlock: 2000ms;
 	--t-hold-power: 1000ms;
 	--t-arm-tap: 40ms;

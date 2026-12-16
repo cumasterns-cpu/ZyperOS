@@ -73,6 +73,14 @@ static const td_flat pixel2_flat = {
 	.labels = pixel2_flat_labels, .n_labels = (int)(sizeof pixel2_flat_labels / sizeof pixel2_flat_labels[0]),
 };
 
+/* The bottom edge (tools/build-pixel2-model.py, from its dimensioned
+ * drawing): the USB-C port 2.0 mm right of the middle, 8.6 mm wide, where a
+ * USB Wi-Fi adapter goes; the jack 21.1 mm right, 4.8 across */
+static const td_port pixel2_ports[] = {
+	{ 2.0f, 8.6f, TD_PORT_USBC, true, false },
+	{ 21.1f, 4.8f, TD_PORT_JACK, false, false },
+};
+
 const td_model td_model_pixel2 = {
 	.name = "GKD Pixel 2",
 	.art = TD_ART_PIXEL2,
@@ -95,4 +103,6 @@ const td_model td_model_pixel2 = {
 	.keep_tour = { 0, 66, 304, 382 },
 	.keep_tab = { 128, 176, 261, 336 },
 	.flat = &pixel2_flat,
+	.ports = pixel2_ports,
+	.n_ports = (int)(sizeof pixel2_ports / sizeof pixel2_ports[0]),
 };

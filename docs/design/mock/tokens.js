@@ -413,6 +413,14 @@ window.ZYPER_TOKENS = {
       "ms": 440,
       "curve": "-"
     },
+    "plug-in": {
+      "ms": 600,
+      "curve": "out"
+    },
+    "plug-push": {
+      "ms": 180,
+      "curve": "in"
+    },
     "hold-unlock": {
       "ms": 2000,
       "curve": "-"

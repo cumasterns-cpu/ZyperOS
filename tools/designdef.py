@@ -468,6 +468,8 @@ MOTION = [
     ("zyper-return", 1000, "out",  "Zyper flying back in from the other side; his cape then folds away in exit"),
     ("tour-reward", 1100, "-",     "a tutorial step's reward, before the next"),
     ("tour-pulse",  440,  "-",     "the right glyph's two pulses after a press of the wrong button"),
+    ("plug-in",     600,  "out",   "the first start's adapter step: the USB Wi-Fi adapter coming up to the handheld's port"),
+    ("plug-push",   180,  "in",    "the adapter going into the port, the last 1.5 mm, ending on its click"),
     ("hold-unlock", 2000, "-",     "MP4's lock: SELECT and START held together this long unlock it"),
     ("hold-power",  1000, "-",     "POWER held this long turns the handheld off with Power Button on Hold, and starts the charging screen's handheld"),
     ("arm-tap",     40,   "-",     "the motor's one short pulse as any hold on the settings pill is full (POWER's, SELECT's becoming MENU, Hold to Unlock opening, MENU+START's), at MENU > Sound > Rumble's level; none with no motor or with Rumble off"),

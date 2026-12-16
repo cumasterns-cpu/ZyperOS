@@ -548,6 +548,141 @@ it = Salvato. Ora arriva fino in fondo.
 vi = Đã lưu. Giờ mỗi lần đẩy đều tới tận cùng.
 ko = 저장했어요. 이제 끝까지 정확히 움직여요.
 
+# Get Online, after the buttons and the sticks step, before the choices
+# (src/tour.h's TOUR_ONLINE): on a handheld with Wi-Fi, the networks on the
+# stage and the join; on one whose Wi-Fi is a USB adapter and has none in,
+# the adapter going into its port. B is Later, START skips.
+
+[tour.net.join.title]
+note = Get Online's title on a handheld that can join: the networks are on the stage above it. Title Case in English.
+en = Join Wi-Fi
+zh-Hans = 连接 Wi-Fi
+es = Conéctate al Wi-Fi
+pt-BR = Conecte ao Wi-Fi
+fr = Rejoindre un Wi-Fi
+de = WLAN verbinden
+ja = Wi-Fi に接続
+it = Connettiti al Wi-Fi
+vi = Kết nối Wi-Fi
+ko = Wi-Fi 연결
+
+[tour.net.join.line]
+note = Under the title: what a network gives. tight: one line under the stage, no longer than English's.
+en = For covers, achievements, updates and Player 2.
+zh-Hans = 用于封面、成就、更新和玩家 2。
+es = Para portadas, logros, actualizaciones y Jugador 2.
+pt-BR = Para capas, conquistas, atualizações e Jogador 2.
+fr = Pour les jaquettes, succès, mises à jour et Joueur 2.
+de = Für Cover, Erfolge, Updates und Spieler 2.
+ja = カバー、実績、アップデート、プレイヤー 2 に使います。
+it = Per copertine, obiettivi, aggiornamenti e Giocatore 2.
+vi = Cho ảnh bìa, thành tích, cập nhật và Người chơi 2.
+ko = 커버, 업적, 업데이트, 플레이어 2에 필요해요.
+
+[tour.net.join.line_done]
+note = The same line once the handheld has joined a network, before the next step comes. tight
+en = Covers, achievements, updates and Player 2 now work.
+zh-Hans = 封面、成就、更新和玩家 2 现在都能用了。
+es = Ya funcionan portadas, logros, actualizaciones y Jugador 2.
+pt-BR = Capas, conquistas, atualizações e Jogador 2 já funcionam.
+fr = Jaquettes, succès, mises à jour et Joueur 2 sont prêts.
+de = Cover, Erfolge, Updates und Spieler 2 gehen jetzt.
+ja = カバー、実績、アップデート、プレイヤー 2 が使えます。
+it = Copertine, obiettivi, aggiornamenti e Giocatore 2 ora vanno.
+vi = Ảnh bìa, thành tích, cập nhật và Người chơi 2 đã sẵn sàng.
+ko = 이제 커버, 업적, 업데이트, 플레이어 2를 쓸 수 있어요.
+
+[tour.net.join.note]
+note = Where the setting is later: MENU's Wi-Fi row, named as MENU names it (menu.wifi).
+en = Change it later in MENU > Wi-Fi.
+zh-Hans = 之后可在 MENU > Wi-Fi 中更改。
+es = Cámbialo en MENU > Wi-Fi.
+pt-BR = Mude em MENU > Wi-Fi.
+fr = Plus tard\u00a0: MENU > Wi-Fi.
+de = Änderbar in MENU > WLAN.
+ja = あとで MENU > Wi-Fi で変更できます。
+it = Puoi cambiarlo in MENU > Wi-Fi.
+vi = Có thể đổi sau trong MENU > Wi-Fi.
+ko = 나중에 MENU > Wi-Fi에서 바꿀 수 있어요.
+
+[tour.net.adapter.title]
+note = Get Online's title on a handheld whose Wi-Fi is a USB adapter and has none in (the Pixel 2, the R36S): the adapter goes into the port on the stage above it. Title Case in English.
+en = Add Wi-Fi
+zh-Hans = 添加 Wi-Fi
+es = Añade Wi-Fi
+pt-BR = Adicione Wi-Fi
+fr = Ajouter le Wi-Fi
+de = WLAN hinzufügen
+ja = Wi-Fi を追加
+it = Aggiungi il Wi-Fi
+vi = Thêm Wi-Fi
+ko = Wi-Fi 추가
+
+[tour.net.adapter.line_usbc]
+note = Under the title on the Pixel 2, whose one port is USB-C. tight: one line under the stage.
+en = Plug a USB Wi-Fi adapter into the USB-C port.
+zh-Hans = 把 USB Wi-Fi 适配器插入 USB-C 接口。
+es = Conecta un adaptador Wi-Fi USB al puerto USB-C.
+pt-BR = Ligue um adaptador Wi-Fi USB na porta USB-C.
+fr = Branchez un adaptateur Wi-Fi USB au port USB-C.
+de = Steck einen USB-WLAN-Adapter in den USB-C-Port.
+ja = USB Wi-Fi アダプターを USB-C 端子に挿します。
+it = Collega un adattatore Wi-Fi USB alla porta USB-C.
+vi = Cắm bộ thu Wi-Fi USB vào cổng USB-C.
+ko = USB Wi-Fi 어댑터를 USB-C 포트에 꽂으세요.
+
+[tour.net.adapter.line_otg]
+note = The same on the R36S family, whose port for it is printed OTG. OTG as printed, never translated. tight
+en = Plug a USB Wi-Fi adapter into the OTG port.
+zh-Hans = 把 USB Wi-Fi 适配器插入 OTG 接口。
+es = Conecta un adaptador Wi-Fi USB al puerto OTG.
+pt-BR = Ligue um adaptador Wi-Fi USB na porta OTG.
+fr = Branchez un adaptateur Wi-Fi USB au port OTG.
+de = Steck einen USB-WLAN-Adapter in den OTG-Port.
+ja = USB Wi-Fi アダプターを OTG 端子に挿します。
+it = Collega un adattatore Wi-Fi USB alla porta OTG.
+vi = Cắm bộ thu Wi-Fi USB vào cổng OTG.
+ko = USB Wi-Fi 어댑터를 OTG 포트에 꽂으세요.
+
+[tour.net.adapter.note]
+note = The other way to the internet with no adapter: an Android phone's USB tethering over the cable.
+en = No adapter? A phone's USB tethering works too.
+zh-Hans = 没有适配器？手机的 USB 网络共享也可以。
+es = ¿Sin adaptador? El anclaje USB de un celular también sirve.
+pt-BR = Sem adaptador? A ancoragem USB do celular também serve.
+fr = Pas d'adaptateur\u00a0? Le partage USB d'un mobile suffit.
+de = Kein Adapter? USB-Tethering vom Handy geht auch.
+ja = アダプターがない？スマホの USB テザリングでも使えます。
+it = Niente adattatore? Va bene anche il tethering USB del telefono.
+vi = Không có bộ thu? Chia sẻ mạng USB từ điện thoại cũng được.
+ko = 어댑터가 없나요? 휴대폰 USB 테더링도 돼요.
+
+[tour.net.adapter.found]
+note = The line once an adapter is plugged in during the step, until the networks come.
+en = Adapter found. Turning Wi-Fi on...
+zh-Hans = 已找到适配器。正在开启 Wi-Fi…
+es = Adaptador encontrado. Activando el Wi-Fi...
+pt-BR = Adaptador encontrado. Ligando o Wi-Fi...
+fr = Adaptateur trouvé. Activation du Wi-Fi...
+de = Adapter gefunden. WLAN wird eingeschaltet ...
+ja = アダプターを見つけました。Wi-Fi をオンにしています…
+it = Adattatore trovato. Attivazione del Wi-Fi...
+vi = Đã thấy bộ thu. Đang bật Wi-Fi...
+ko = 어댑터를 찾았어요. Wi-Fi 켜는 중...
+
+[tour.later]
+note = B's hint in Get Online, beside START's Skip: leave this step for the next. tight
+en = Later
+zh-Hans = 稍后
+es = Luego
+pt-BR = Depois
+fr = Plus tard
+de = Später
+ja = あとで
+it = Più tardi
+vi = Để sau
+ko = 나중에
+
 # The choices: each a MENU setting, its choices side by side
 
 [tour.theme.title]

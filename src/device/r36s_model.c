@@ -101,6 +101,15 @@ static const td_flat r36s_flat = {
 	.sticks = r36s_flat_sticks, .n_sticks = (int)(sizeof r36s_flat_sticks / sizeof r36s_flat_sticks[0]),
 };
 
+/* The bottom edge (tools/build-r36s-model.py, its places a guess there):
+ * DC, the jack and OTG, DC and OTG 11.5 mm either side of the jack, 8.8 mm
+ * wide; a USB Wi-Fi adapter goes into OTG */
+static const td_port r36s_ports[] = {
+	{ -11.5f, 8.8f, TD_PORT_USBC, false, false },
+	{ 0.0f, 3.6f, TD_PORT_JACK, false, false },
+	{ 11.5f, 8.8f, TD_PORT_USBC, true, true },
+};
+
 const td_model td_model_r36s = {
 	.name = "R36S",
 	.art = TD_ART_R36S,
@@ -128,4 +137,6 @@ const td_model td_model_r36s = {
 	.keep_tour = { 10, 85, 256, 354 },
 	.keep_tab = { 111, 148, 226, 300 },
 	.flat = &r36s_flat,
+	.ports = r36s_ports,
+	.n_ports = (int)(sizeof r36s_ports / sizeof r36s_ports[0]),
 };

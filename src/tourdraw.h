@@ -52,6 +52,11 @@ typedef struct {
 	 * screen) at `op`, clear of the TOUR_GLYPH_IN at its foot the step's
 	 * glyph stands in. NULL draws the stage empty. */
 	void (*sticks)(void *ctx, SDL_Renderer *r, float x, float y, float w, float h, float op, uint32_t now);
+	/* Get Online's join (TOUR_NET_JOIN): the networks, the caller's, which
+	 * runs the radio and the join, in the stage's box at `op`. NULL draws
+	 * the stage empty. The adapter step's stage is drawn here, from the
+	 * tour alone (tour_plug_now). */
+	void (*online)(void *ctx, SDL_Renderer *r, float x, float y, float w, float h, float op, uint32_t now);
 } tour_hooks;
 
 /* The whole screen for `t` at `now`: the welcome, a step, or the finish.

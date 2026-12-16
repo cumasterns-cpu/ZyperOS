@@ -30,6 +30,7 @@
 #include "osdbar.h"
 #include "platform.h"    /* plat_draw_to_screen, the levels' ranges */
 #include "theme.h"
+#include "device/td_model.h"
 #include "tourdevice.h"
 #include "tourdraw.h"
 #include "ui.h"
@@ -1408,10 +1409,27 @@ static float skip_stick_w(void)
 	                : (float)(ui_button_width("Y", 32) + 12) + words_w(UI_F_META, T(S_STICKS_KEY_SKIP));
 }
 
-/* Where the legend begins at the left: START's hint, and Y's before it */
+/* Get Online's second hint while it waits for the player: B leaves it for
+ * the next step (tour_net_later), to the left of START's */
+static bool later_on(const tour *t)
+{
+	if (!t || t->step != TOUR_ONLINE || t->done) return false;
+	return t->net == TOUR_NET_ADAPTER ? t->net_stage == TOUR_PLUG_WAIT
+	                                  : t->net_stage == TOUR_NET_WAIT || t->net_stage == TOUR_NET_LIST;
+}
+
+static float later_w(void)
+{
+	return g_hint_w ? (float)g_hint_w("B", T(S_TOUR_LATER))
+	                : (float)(ui_button_width("B", 32) + 12) + words_w(UI_F_META, T(S_TOUR_LATER));
+}
+
+/* Where the legend begins at the left: START's hint, and Y's (or B's)
+ * before it */
 static float legend_left_of(const tour *t)
 {
-	return skip_stick_on(t) ? legend_left() - DS_HINTS_GAP - skip_stick_w() : legend_left();
+	return skip_stick_on(t) ? legend_left() - DS_HINTS_GAP - skip_stick_w()
+	     : later_on(t) ? legend_left() - DS_HINTS_GAP - later_w() : legend_left();
 }
 
 static void legend(SDL_Renderer *r, const tour *t)
@@ -1423,6 +1441,7 @@ static void legend(SDL_Renderer *r, const tour *t)
 
 	if (g_hint) {
 		if (skip_stick_on(t)) g_hint(r, "Y", T(S_STICKS_KEY_SKIP), yx, cy);
+		if (later_on(t)) g_hint(r, "B", T(S_TOUR_LATER), yx, cy);
 		g_hint(r, "START", T(S_KEYHINT_SKIP), x, cy);
 		return;
 	}
@@ -1430,6 +1449,10 @@ static void legend(SDL_Renderer *r, const tour *t)
 	if (skip_stick_on(t)) {
 		ui_button(r, "Y", yx + yw / 2, cy, DS_HINT_GLYPH, UI_BUTTON_PLAIN);
 		words(r, UI_F_META, T(S_STICKS_KEY_SKIP), (float)yx + skip_stick_w(), cy, 1, theme()->text_soft, 1.0f);
+	}
+	if (later_on(t)) {
+		ui_button(r, "B", yx + ui_button_width("B", DS_HINT_GLYPH) / 2, cy, DS_HINT_GLYPH, UI_BUTTON_PLAIN);
+		words(r, UI_F_META, T(S_TOUR_LATER), (float)yx + later_w(), cy, 1, theme()->text_soft, 1.0f);
 	}
 	ui_button(r, "START", x + bw / 2, cy, DS_HINT_GLYPH, UI_BUTTON_PLAIN);
 	words(r, UI_F_META, T(S_KEYHINT_SKIP), TOUR_CW - DS_INSET, cy, 1, theme()->text_soft, 1.0f);
@@ -1448,6 +1471,7 @@ static float device_op(const tour *t, uint32_t now)
  * and the sticks' calibration's, which is kept as a choice is */
 static const char *cheer_of(tour_step s)
 {
+	if (s == TOUR_ONLINE) return T(S_TOUR_CHEER_GOT_IT);
 	return tour_choice_of(s) >= 0 || s == TOUR_STICKS ? T(S_TOUR_CHEER_SAVED) : tour_cheer(s - TOUR_FIRST_LESSON);
 }
 
@@ -1600,6 +1624,170 @@ static void lesson(SDL_Renderer *r, const tour *t, uint32_t now, const tour_hook
 	lesson_note(r, t, now, note, th->text_dim);
 	g_op = 1.0f;
 	/* Zyper's corner, his bubble and "START: skip" stay where they are */
+	step_corner(r, t, now, hk);
+}
+
+/* ---- Get Online ----------------------------------------------------------------- */
+
+/* The adapter step's stage (DESIGN.md 11.10; my pick in the first start
+ * lab, 2026-12-16: the close-up of the port): the bottom of the handheld,
+ * flat, from its model (its flat drawing's body, glass, well and keys, and
+ * its bottom edge's ports), PLUG_VIEW_W millimetres across the stage, the
+ * adapter's port in the middle and the bottom edge PLUG_EDGE_MM down it, in
+ * the theme's roles as the tutorial's handheld is; the adapter in its own
+ * materials (3.1: a material keeps its color): a USB-C to USB-A adapter,
+ * aluminium, with a nano Wi-Fi dongle in it, black, and its light. Its three
+ * arcs in accent-ink, the port's ring in accent. A model whose ports are not
+ * known (the R36H's) shows the adapter alone. Sizes: a USB-C plug's tongue
+ * 8.25 mm across and 6.65 in; the adapter 13.6 by 17; the dongle's cap 15
+ * by 7.1, the guide's TL-WN725N. */
+#define PLUG_VIEW_W   124.0f
+#define PLUG_EDGE_MM  35.0f
+#define PLUG_TONGUE   6.65f
+#define PLUG_STEEL    0xB9BCBFu
+#define PLUG_ALU      0xA3A8ADu
+#define PLUG_ALU_LO   0x7D8287u
+#define PLUG_BLACK    0x1C1D1Fu
+#define PLUG_LIGHT_ON 0x58A6FFu
+
+static void plug_stage(SDL_Renderer *r, const tour *t, uint32_t now)
+{
+	const ds_theme *th = theme();
+	const td_model *m = t->model;
+	const tour_plug_at p = tour_plug_now(t, now);
+	const float k = STAGE_W / PLUG_VIEW_W, op = p.op;
+	const td_port *port = NULL;
+	float px = 0.0f, hh = 20.0f, ay;
+	int i;
+
+	for (i = 0; m && m->ports && i < m->n_ports; i++)
+		if (m->ports[i].adapter) port = &m->ports[i];
+	if (port) {
+		px = port->x;
+		hh = m->body_h / 2.0f;
+	}
+	/* Stage x of a millimetre across, stage y of one down from the body's
+	 * middle (the model's y is up), the handheld nudged up at the click */
+#define PX(mm) (STAGE_W / 2.0f + ((mm) - px) * k)
+#define PY(mm) (PLUG_EDGE_MM * k + ((mm) - hh) * k)
+	/* The adapter first, so the body hides what went into the port */
+	ay = PY(hh - PLUG_TONGUE + p.dy);
+	rr(r, PX(px - 4.125f), ay, 8.25f * k, (PLUG_TONGUE + 0.4f) * k, 1.3f * k, col(PLUG_STEEL, op));
+	rr(r, PX(px - 6.8f), ay + PLUG_TONGUE * k, 13.6f * k, 17.0f * k, 2.2f * k, col(PLUG_ALU_LO, op));
+	rr(r, PX(px - 6.8f) + 0.35f * k, ay + PLUG_TONGUE * k + 0.35f * k, 13.6f * k - 0.7f * k, 17.0f * k - 0.7f * k,
+	   1.9f * k, col(PLUG_ALU, op));
+	rr(r, PX(px - 6.8f), ay + (PLUG_TONGUE + 2.0f) * k, 13.6f * k, 1.0f * k, 0.0f, col(PLUG_ALU_LO, 0.6f * op));
+	rr(r, PX(px - 7.5f), ay + (PLUG_TONGUE + 17.0f) * k, 15.0f * k, 7.1f * k, 1.8f * k, col(PLUG_BLACK, op));
+	ellipse(r, PX(px + 4.6f), ay + (PLUG_TONGUE + 20.5f) * k, 0.85f * k, 0.85f * k,
+	        col(p.light ? PLUG_LIGHT_ON : 0x2B2D30u, op));
+	for (i = 0; i < 3; i++) {
+		const float rad = (4.0f + 3.0f * (float)i) * k, cx = PX(px + 9.0f), cy = ay + (PLUG_TONGUE + 20.5f) * k;
+		const SDL_Color c = col(rgb(th->accent_ink), p.arcs[i] * op);
+		int s;
+
+		for (s = 0; s < 8; s++) {
+			const float a0 = -0.75f + 1.5f * (float)s / 8.0f, a1 = -0.75f + 1.5f * (float)(s + 1) / 8.0f;
+
+			stroke(r, cx + rad * cosf(a0), cy + rad * sinf(a0), cx + rad * cosf(a1), cy + rad * sinf(a1),
+			       1.1f * k, c);
+		}
+	}
+	if (port && m->flat) {
+		const td_flat *f = m->flat;
+		const float w = m->body_w, nudge = -p.nudge * k;
+		const SDL_Color key = col(rgb(th->raised), op), edge = col(rgb(th->edge), op);
+		td_flat_part parts[40];
+		const int n = td_flat_parts(m, parts, 40);
+
+		g_oy += nudge;
+		rr(r, PX(-w / 2.0f), PY(-hh), w * k, m->body_h * k, f->corner * k, col(rgb(th->surface), op));
+		rr(r, PX(f->glass.x - f->glass.w / 2.0f), PY(-f->glass.y - f->glass.h / 2.0f), f->glass.w * k,
+		   f->glass.h * k, f->glass_r * k, col(rgb(th->ink), op));
+		if (f->recess.w > 0.0f)
+			rr(r, PX(f->recess.x - f->recess.w / 2.0f), PY(-f->recess.y - f->recess.h / 2.0f), f->recess.w * k,
+			   f->recess.h * k, f->recess_r * k, col(mix(rgb(th->surface), rgb(th->raised), 0.55f), op));
+		for (i = 0; i < f->n_sticks; i++) {
+			const td_flat_stick *st = &f->sticks[i];
+
+			ellipse(r, PX(st->x), PY(-st->y), st->well * k, st->well * k,
+			        col(mix(rgb(th->edge), rgb(th->surface), 0.45f), op));
+			ellipse(r, PX(st->x), PY(-st->y), st->cap * k + 1.5f, st->cap * k + 1.5f, edge);
+			ellipse(r, PX(st->x), PY(-st->y), st->cap * k, st->cap * k, key);
+		}
+		for (i = 0; i < n; i++) {
+			const td_flat_part *q = &parts[i];
+			const float cx = PX(q->x), cy = PY(-q->y), qw = q->w * k, qh = q->h * k;
+
+			if (q->kind == TD_FLAT_ROUND) {
+				ellipse(r, cx, cy, qw / 2.0f + 1.5f, qh / 2.0f + 1.5f, edge);
+				ellipse(r, cx, cy, qw / 2.0f, qh / 2.0f, key);
+			} else if (q->kind == TD_FLAT_PILL) {
+				rr(r, cx - qw / 2.0f - 1.5f, cy - qh / 2.0f - 1.5f, qw + 3.0f, qh + 3.0f, qh / 2.0f + 1.5f, edge);
+				rr(r, cx - qw / 2.0f, cy - qh / 2.0f, qw, qh, qh / 2.0f, key);
+			} else if (q->kind == TD_FLAT_DPAD) {
+				const float a = f->dpad_arm * k;
+
+				rr(r, cx - a - 1.5f, cy - qh / 2.0f - 1.5f, 2.0f * a + 3.0f, qh + 3.0f, 2.0f, edge);
+				rr(r, cx - qw / 2.0f - 1.5f, cy - a - 1.5f, qw + 3.0f, 2.0f * a + 3.0f, 2.0f, edge);
+				rr(r, cx - a, cy - qh / 2.0f, 2.0f * a, qh, 1.5f, key);
+				rr(r, cx - qw / 2.0f, cy - a, qw, 2.0f * a, 1.5f, key);
+			}
+		}
+		/* The bottom edge's openings, seen through the edge */
+		for (i = 0; i < m->n_ports; i++) {
+			const td_port *q = &m->ports[i];
+
+			if (q->kind == TD_PORT_JACK) ellipse(r, PX(q->x), PY(hh) - 0.8f * k, q->w * 0.25f * k, q->w * 0.25f * k,
+			                                     col(rgb(th->ink), op));
+			else rr(r, PX(q->x - q->w / 2.0f), PY(hh) - 1.6f * k, q->w * k, 2.4f * k, 1.1f * k, col(rgb(th->ink), op));
+		}
+		ring(r, PX(-w / 2.0f), PY(-hh), w * k, m->body_h * k, f->corner * k, DS_FRAME, edge);
+		g_oy -= nudge;
+		/* The port's ring, in the lit key's accent, until the adapter is at it */
+		ring(r, PX(px - 8.2f), PY(hh) - 4.2f * k, 16.4f * k, 8.4f * k, 4.2f * k, 4.0f,
+		     col(rgb(th->accent), p.ring * op));
+	}
+#undef PX
+#undef PY
+}
+
+static void online(SDL_Renderer *r, const tour *t, uint32_t now, const tour_hooks *hk)
+{
+	const ds_theme *th = theme();
+	const tour_info *st = tour_step_info(t->step);
+	const float fade_in = tour_ease(TC_OUT, now, t->step_at, DS_MS_MOVE);
+	const int in_step = since(now, t->step_at);
+
+	/* No handheld column: the step teaches no button (as the choices) */
+	g_ox = TOUR_MID;
+	progress(r, tour_segments(t), tour_segment(t), t->done);
+	g_op = 1.0f;
+	rr(r, STAGE_X, STAGE_Y, STAGE_W, STAGE_H, DS_RADIUS_PANEL,
+	   col(mix(rgb(th->ground), rgb(th->surface), 1.0f / 3.0f), 1.0f));
+	clip_push(r, STAGE_X, STAGE_Y, STAGE_W, STAGE_H);
+	g_ox = STAGE_X + TOUR_MID;
+	g_oy = TOUR_TOP + STAGE_Y;
+	g_op = fade_in;
+	if (t->net == TOUR_NET_ADAPTER) plug_stage(r, t, now);
+	else if (hk && hk->online) hk->online(hk->ctx, r, g_ox, g_oy, STAGE_W, STAGE_H, g_op, now);
+	g_ox = TOUR_MID;
+	g_oy = TOUR_TOP;
+	g_op = 1.0f;
+	clip_pop(r);
+	corner_masks(r, STAGE_X, STAGE_Y, STAGE_W, STAGE_H, DS_RADIUS_PANEL, col(rgb(th->ground), 1.0f));
+	ring(r, STAGE_X, STAGE_Y, STAGE_W, STAGE_H, DS_RADIUS_PANEL, DS_FRAME, col(rgb(th->edge), 1.0f));
+	if (t->done) {
+		const float k = tour_ease(TC_OUT, now, t->done_at, DS_MS_QUICK);
+
+		check(r, k, 0.3f + 0.7f * k);
+	} else if (t->had_reward && in_step < DS_MS_FADE_OUT) {
+		check(r, 1.0f - (float)in_step / DS_MS_FADE_OUT, 1.0f);
+	}
+	g_op = fade_in;
+	lesson_words(r, UI_F_TITLE, st->title, TITLE_Y, th->text);
+	lesson_words(r, UI_F_META, st->line, LINE_Y, th->text_soft);
+	lesson_note(r, t, now, st->note, th->text_dim);
+	g_op = 1.0f;
 	step_corner(r, t, now, hk);
 }
 
@@ -2110,6 +2298,7 @@ void tour_draw(SDL_Renderer *r, const tour *t, uint32_t now, const tour_hooks *h
 	if (t->step == TOUR_LANG) lang_step(r, t, now, hk);
 	else if (t->step == TOUR_WELCOME || t->step == TOUR_FINISH) welcome(r, t, now, hk);
 	else if (tour_choice_of(t->step) >= 0) choice(r, t, now, hk);
+	else if (t->step == TOUR_ONLINE) online(r, t, now, hk);
 	else lesson(r, t, now, hk);
 }
 

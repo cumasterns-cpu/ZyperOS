@@ -95,6 +95,15 @@ static const td_flat rgb20s_flat = {
 	.sticks = rgb20s_flat_sticks, .n_sticks = (int)(sizeof rgb20s_flat_sticks / sizeof rgb20s_flat_sticks[0]),
 };
 
+/* The bottom edge (tools/build-rgb20s-model.py, its places a guess there):
+ * DC, the jack and OTG, DC and OTG 11.5 mm either side of the jack, 8.8 mm
+ * wide; a USB Wi-Fi adapter goes into OTG */
+static const td_port rgb20s_ports[] = {
+	{ -11.5f, 8.8f, TD_PORT_USBC, false, false },
+	{ 0.0f, 3.6f, TD_PORT_JACK, false, false },
+	{ 11.5f, 8.8f, TD_PORT_USBC, true, true },
+};
+
 const td_model td_model_rgb20s = {
 	.name = "Powkiddy RGB20S",
 	.art = TD_ART_RGB20S,
@@ -123,4 +132,6 @@ const td_model td_model_rgb20s = {
 	.keep_tour = { 4, 85, 258, 354 },
 	.keep_tab = { 114, 148, 230, 304 },
 	.flat = &rgb20s_flat,
+	.ports = rgb20s_ports,
+	.n_ports = (int)(sizeof rgb20s_ports / sizeof rgb20s_ports[0]),
 };

@@ -411,6 +411,8 @@ int shot_tour_ms = 2000, shot_tour_done = -1;
 int shot_tour_wrong = -1, shot_tour_wrong_ms = 300;
 int shot_tour_pick = -1, shot_tour_pick_ms = 5000;
 int shot_tour_held = -1;
+int shot_tour_net = -1;
+int shot_tour_net_ms;
 bool shot_tour_music;
 bool shot_tour_ids;
 int shot_fn_volume;
@@ -3365,13 +3367,41 @@ static void shot_tour_sticks(void *ctx, SDL_Renderer *r, float x, float y, float
 	ds_gauge_draw(r, &g);
 }
 
+/* --tour online --tour-net STAGE [MS]: Get Online at a stage of its join
+ * (wait, list, connecting, joined, failed) on stand-in networks, or of the
+ * adapter step (plug, its loop; plugged, MS after the adapter went in) */
+const char *const SHOT_TOUR_NETS[] = { "wait", "list", "connecting", "joined", "failed", "plug", "plugged", NULL };
+static const tour *g_shot_t;
+static wifi_ui g_shot_w;
+
+static void shot_tour_net_stage(void *ctx, SDL_Renderer *r, float x, float y, float w, float h, float op,
+                                uint32_t now)
+{
+	static const struct { const char *ssid; int dbm; bool open; } NETS[] = {
+		{ "Home", -48, false }, { "Home 5G", -63, false }, { "Neighbor", -78, false }, { "Coffee Shop", -66, true },
+		{ "Office", -80, false } };
+	int i;
+
+	(void)ctx;
+	g_shot_w.n = (int)(sizeof NETS / sizeof NETS[0]);
+	for (i = 0; i < g_shot_w.n; i++) {
+		snprintf(g_shot_w.nets[i].ssid, sizeof g_shot_w.nets[i].ssid, "%s", NETS[i].ssid);
+		g_shot_w.nets[i].signal = NETS[i].dbm;
+		g_shot_w.nets[i].secured = !NETS[i].open;
+		snprintf(g_shot_w.vals[i], sizeof g_shot_w.vals[i], NETS[i].open ? T(S_WIFIMENU_SIGNAL_OPEN) : "%s",
+		         wifi_strength(NETS[i].dbm));
+	}
+	g_shot_w.scanned = true;
+	if (g_shot_t) tour_net_stage_draw(r, g_shot_t, &g_shot_w, 0, 0, "Home", x, y, w, h, op, now);
+}
+
 /* --tour's frame, at a clock fixed for the shot, so the same arguments draw
  * the same picture: the loops, Zyper's breath and the confetti are all read
  * from it. */
 static void shot_tour_draw(app *a)
 {
 	const uint32_t now = 1000000u;
-	const tour_hooks hk = { tour_zyper_draw, tour_poweroff_draw, a, P_ROOT, shot_tour_sticks };
+	const tour_hooks hk = { tour_zyper_draw, tour_poweroff_draw, a, P_ROOT, shot_tour_sticks, shot_tour_net_stage };
 	tour t;
 	int at[TOUR_CHOICES];
 
@@ -3413,6 +3443,21 @@ static void shot_tour_draw(app *a)
 			if (t.done) g_shot_ts.run.stage = SC_DONE;
 			tour_sticks_at(&t, g_shot_ts.run.stage == SC_REST ? 0 : g_shot_ts.run.stage == SC_GO ? 1 : 2,
 			               g_shot_ts.run.stick);
+		}
+		/* Get Online where the handheld has a way to a network, and in its
+		 * own shot at the stage asked for */
+		if (t.step == TOUR_ONLINE || plat_profile()->wifi != DEV_WIFI_NONE) {
+			const td_model *m = dev_tutorial_model(plat_profile(), &c);
+			const bool plug = t.step == TOUR_ONLINE && shot_tour_net >= 5;
+			int k;
+
+			tour_set_net(&t, plug ? TOUR_NET_ADAPTER : TOUR_NET_JOIN);
+			for (k = 0; m && m->ports && k < m->n_ports; k++)
+				if (m->ports[k].adapter) tour_net_port(&t, m->ports[k].otg);
+			if (t.step == TOUR_ONLINE)
+				tour_net_at(&t, plug ? shot_tour_net - 5 : shot_tour_net < 0 ? TOUR_NET_LIST : shot_tour_net,
+				            now - (uint32_t)shot_tour_net_ms);
+			g_shot_t = &t;
 		}
 		tour_settings(a, at);
 		tour_choices_from(&t, at);

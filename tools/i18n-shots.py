@@ -485,6 +485,13 @@ EXTRA = {
     "tour-sticks": ("demo", "PS1", ["--tour", "sticks", "2000", "--stickcal", "1"]),
     "tour-sticks-hold": ("demo", "PS1", ["--tour", "sticks", "2000", "--stickcal", "4"]),
     "tour-sticks-done": ("demo", "PS1", ["--tour", "sticks", "4000", "300", "--stickcal", "4"]),
+    # Get Online: the join on stand-in networks, its stages, and the adapter step
+    "tour-online": ("demo", "PS1", ["--tour", "online", "2000", "--tour-net", "list"]),
+    "tour-online-wait": ("demo", "PS1", ["--tour", "online", "2000", "--tour-net", "wait"]),
+    "tour-online-joined": ("demo", "PS1", ["--tour", "online", "3000", "--tour-net", "joined", "500"]),
+    "tour-online-failed": ("demo", "PS1", ["--tour", "online", "3000", "--tour-net", "failed", "500"]),
+    "tour-online-plug": ("demo", "PS1", ["--tour", "online", "2500", "--tour-net", "plug"]),
+    "tour-online-plugged": ("demo", "PS1", ["--tour", "online", "4000", "--tour-net", "plugged", "2000"]),
     "tour-sticks-wrong-rest": ("demo", "PS1", ["--tour", "sticks", "3000", "--stickcal", "0",
                                                "--tour-wrong", "a", "420"]),
     "tour-sticks-wrong": ("demo", "PS1", ["--tour", "sticks", "3000", "--stickcal", "1",

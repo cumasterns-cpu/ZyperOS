@@ -12,6 +12,9 @@
 #include "tour.h"
 #include "tourdraw.h"
 #include "uisound.h"
+#include "wdog.h"
+#include "wifi.h"
+#include "wifi_menu.h"
 #include "zyperdraw.h"
 #include "zypermark.h"
 #include "levels.h"
@@ -157,6 +160,308 @@ static void sticks_frame(tour *t, const bool pressed[IN_COUNT], uint32_t now)
 	}
 }
 
+/* ---- Get Online ------------------------------------------------------------------- *
+ *
+ * DESIGN.md 11.10, my picks in the first start lab (2026-12-16): after the
+ * buttons, one step. On a handheld with Wi-Fi of its own, or an adapter in,
+ * the networks on the stage: UP and DOWN move, A joins (the handheld's
+ * keyboard for a password, over the tutorial), Y scans again, B is Later.
+ * The radio is the Wi-Fi screen's (src/menu_runner.c's wifi_screen): the
+ * same scan, the same join, the same saving of the network and of the
+ * radio's setting; a radio the step turned on and left with no network is
+ * turned off again, as it was. On a handheld whose Wi-Fi is a USB adapter
+ * and has none in, the adapter step (src/tourdraw.c draws it) waits for one
+ * to be plugged in, and goes on to the join. Run here, as the sticks' measure
+ * is. */
+#define NET_LOOK_MS   500     /* the radio or an adapter looked for: a fork, not every frame */
+#define NET_ROWS      4       /* the networks the stage shows at once */
+#define NET_ROW_H     72
+#define NET_JOINED_MS 1200    /* "Connected to" shown before the reward */
+
+static struct {
+	bool     on;              /* the step's run is going */
+	bool     turned;          /* the radio was turned on for it */
+	bool     joined;
+	bool     clicked;         /* the adapter's click heard */
+	wifi_ui  w;
+	int      sel, top;
+	uint32_t look_at;
+	char     ssid[WIFI_SSID_MAX];   /* the network joined, or the one that failed */
+} g_tn;
+
+/* Which way Get Online goes on this handheld (tour_set_net): none on one
+ * with no way to a network, or with a network saved already (a card
+ * updated, or one that joined before: nothing to ask); the join where the
+ * radio is there (its own, or an adapter in), the adapter step where the
+ * Wi-Fi is a USB adapter and none is in. */
+static tour_net net_way(void)
+{
+	const device_profile *p = plat_profile();
+	char conf[512], line[256];
+	FILE *f;
+	bool saved = false;
+
+	if (p->wifi == DEV_WIFI_NONE) return TOUR_NET_NONE;
+	snprintf(conf, sizeof conf, "%s/wifi/wpa_supplicant.conf", P_USERDATA);
+	if ((f = fopen(conf, "r"))) {
+		while (!saved && fgets(line, sizeof line, f))
+			if (strstr(line, "network={")) saved = true;
+		fclose(f);
+	}
+	if (saved) return TOUR_NET_NONE;
+	return p->wifi == DEV_WIFI_BUILTIN || plat_has_wifi() ? TOUR_NET_JOIN : TOUR_NET_ADAPTER;
+}
+
+/* The join's radio: on already, the scan at once; off, turned on without
+ * waiting for it (wifi_turn), and looked at until it answers */
+static void net_radio(tour *t, uint32_t now)
+{
+	if (wifi_status(NULL, 0, NULL, 0) == WIFI_OFF) {
+		wifi_turn(true);
+		g_tn.turned = true;
+		tour_net_at(t, TOUR_NET_WAIT, now);
+		g_tn.look_at = now;
+		return;
+	}
+	wifi_begin_scan(&g_tn.w);
+	g_tn.sel = g_tn.top = 0;
+	tour_net_at(t, TOUR_NET_LIST, now);
+}
+
+static void net_begin(tour *t, uint32_t now)
+{
+	memset(&g_tn, 0, sizeof g_tn);
+	g_tn.on = true;
+	g_tn.look_at = now;
+	if (t->net == TOUR_NET_JOIN) net_radio(t, now);
+	else tour_net_at(t, TOUR_PLUG_WAIT, now);
+}
+
+/* Left, by Later, a skip, the join's reward or POWER: a radio turned on for
+ * the step and left with no network goes off again */
+static void net_end(void)
+{
+	if (!g_tn.on) return;
+	if (g_tn.turned && !g_tn.joined) wifi_turn(false);
+	g_tn.on = false;
+}
+
+/* The keyboard over the tutorial: the step drawn behind its scrim, the
+ * panel coming in from 96% in move */
+typedef struct { app *a; tour *t; const tour_hooks *hk; uint32_t at; } net_kb;
+
+static kb_pose net_kb_panel(void *ctx, kb_stage stage, bool pressed)
+{
+	net_kb *k = ctx;
+	const uint32_t now = plat_now_ms();
+	float e;
+
+	(void)pressed;
+	if (stage != KB_PANEL_FRAME) return (kb_pose){ 1.0f, 0.0f, false };
+	tick_theme(k->a);
+	tour_draw(k->a->r, k->t, now, k->hk);
+	ui_scrim(k->a->r, 0);
+	e = tour_ease(TC_OUT, now, k->at, DS_MS_MOVE);
+	return (kb_pose){ 0.96f + 0.04f * e, e, e < 1.0f };
+}
+
+static bool net_kb_idle(void *ctx)
+{
+	return idle_due(((net_kb *)ctx)->a);
+}
+
+/* A, on the network under the cursor: its password on the keyboard where it
+ * has one and is not saved, then the join, the step's words saying so on a
+ * frame of its own first, as the Wi-Fi screen's wait panel does. False when
+ * POWER (or Auto Off) came in the keyboard: the caller turns it off. */
+static bool net_join(app *a, tour *t, const tour_hooks *hk)
+{
+	const wifi_net *n = &g_tn.w.nets[g_tn.sel];
+	char psk[80] = "";
+	uint32_t now;
+	bool ok;
+
+	if (n->secured && !n->known) {
+		net_kb k = { a, t, hk, plat_now_ms() };
+		kb_result kr = kb_prompt(a->r, &a->in, n->ssid, psk, (int)sizeof psk, net_kb_panel, net_kb_idle, &k);
+
+		if (a->in.quit_requested) a->running = false;
+		memset(&a->in, 0, sizeof a->in);
+		if (kr == KB_POWER) return false;
+		if (kr != KB_ACCEPT) return true;
+	}
+	snprintf(g_tn.ssid, sizeof g_tn.ssid, "%s", n->ssid);
+	now = plat_now_ms();
+	tour_net_at(t, TOUR_NET_CONNECTING, now);
+	tour_draw(a->r, t, now, hk);
+	plat_present();
+	wdog_hold("Wi-Fi");
+	ok = wifi_connect(g_tn.ssid, psk[0] ? psk : NULL);
+	wdog_release();
+	memset(psk, 0, sizeof psk);
+	now = plat_now_ms();
+	if (ok) {
+		wifi_pref_save(true);
+		g_tn.joined = true;
+		fprintf(stderr, "tour: joined %s\n", g_tn.ssid);
+	} else {
+		fprintf(stderr, "tour: could not join %s\n", g_tn.ssid);
+	}
+	tour_net_at(t, ok ? TOUR_NET_JOINED : TOUR_NET_FAILED, now);
+	return true;
+}
+
+/* One frame of the step: the radio, the scan, an adapter plugged in, and
+ * the player's keys. False when POWER came in the keyboard. */
+static bool net_frame(app *a, tour *t, const tour_hooks *hk, uint32_t now)
+{
+	const bool *pr = a->in.pressed;
+	const bool keys = (int32_t)(now - t->step_at) >= 250;   /* the last step's thumb, as tour.c's DEAF_MS */
+
+	if (t->done) return true;
+	if (keys && pr[IN_BACK] && (t->net == TOUR_NET_ADAPTER ? t->net_stage == TOUR_PLUG_WAIT
+	                         : t->net_stage == TOUR_NET_WAIT || t->net_stage == TOUR_NET_LIST)) {
+		fprintf(stderr, "tour: Get Online left for later\n");
+		uisound_play((ds_sound)tour_net_later(t, now));
+		return true;
+	}
+	if (t->net == TOUR_NET_ADAPTER) {
+		if (t->net_stage == TOUR_PLUG_WAIT && (int32_t)(now - g_tn.look_at) >= NET_LOOK_MS) {
+			g_tn.look_at = now;
+			if (plat_has_wifi()) {
+				fprintf(stderr, "tour: a Wi-Fi adapter is in\n");
+				tour_net_at(t, TOUR_PLUG_IN, now);
+			}
+		}
+		/* Its click heard as the drawing's adapter goes in; the join once
+		 * its arcs have come and the radio has had its moment */
+		if (t->net_stage == TOUR_PLUG_IN) {
+			const tour_plug_at p = tour_plug_now(t, now);
+
+			if (p.clicked && !g_tn.clicked) {
+				uisound_play(DS_SOUND_ACCEPT);
+				g_tn.clicked = true;
+			}
+			if ((int32_t)(now - t->net_at) >= TOUR_PLUG_LOOP_MS) {
+				tour_set_net(t, TOUR_NET_JOIN);
+				net_radio(t, now);
+			}
+		}
+		return true;
+	}
+	if (t->net_stage == TOUR_NET_WAIT) {
+		if ((int32_t)(now - g_tn.look_at) >= NET_LOOK_MS) {
+			g_tn.look_at = now;
+			if (wifi_status(NULL, 0, NULL, 0) != WIFI_OFF) net_radio(t, now);
+		}
+		return true;
+	}
+	if (t->net_stage == TOUR_NET_LIST) {
+		wifi_ui *w = &g_tn.w;
+
+		if (w->scanning && wifi_scan_poll() == 1) {
+			const int got = wifi_scan_take(w->nets, WIFI_MAX_NETS);
+
+			w->scanning = false;
+			w->scanned = true;
+			if (got >= 0) w->n = got;
+			wifi_label(w);
+			if (g_tn.sel >= w->n) g_tn.sel = g_tn.top = 0;
+		}
+		if (!keys) return true;
+		if ((pr[IN_UP] || pr[IN_DOWN]) && w->n > 0) {
+			const int to = g_tn.sel + (pr[IN_UP] ? -1 : 1);
+
+			g_tn.sel = (to + w->n) % w->n;
+			if (g_tn.sel < g_tn.top) g_tn.top = g_tn.sel;
+			if (g_tn.sel >= g_tn.top + NET_ROWS) g_tn.top = g_tn.sel - NET_ROWS + 1;
+			uisound_play(g_tn.sel != to ? DS_SOUND_EDGE : DS_SOUND_MOVE);
+		} else if (pr[IN_Y]) {
+			uisound_play(DS_SOUND_ACCEPT);
+			wifi_begin_scan(w);
+		} else if (pr[IN_ACCEPT]) {
+			if (w->n <= 0) { uisound_play(DS_SOUND_DENY); return true; }
+			uisound_play(DS_SOUND_ACCEPT);
+			return net_join(a, t, hk);
+		}
+		return true;
+	}
+	if (t->net_stage == TOUR_NET_JOINED && (int32_t)(now - t->net_at) >= NET_JOINED_MS) {
+		tour_sound(tour_net_done(t, now));
+		return true;
+	}
+	/* A join that failed: said for hold-short, then the list again, the
+	 * network still under the cursor for another try, as the Wi-Fi screen
+	 * stays on its list */
+	if (t->net_stage == TOUR_NET_FAILED && (int32_t)(now - t->net_at) >= DS_MS_HOLD_SHORT) {
+		wifi_label(&g_tn.w);
+		tour_net_at(t, TOUR_NET_LIST, now);
+	}
+	return true;
+}
+
+/* The join's stage: the networks, four at a time, the one under the cursor
+ * filled in the accent as a menu's row is, its words in on-accent; or where
+ * the radio, the scan or the join is, in the stage's middle, the join's
+ * sweep under it (sweep, 1200 on turn) and the joined network's check */
+void tour_net_stage_draw(SDL_Renderer *r, const tour *t, const wifi_ui *wl, int sel, int top, const char *ssid,
+                         float x, float y, float w, float h, float op, uint32_t now)
+{
+	const ds_theme *th = theme();
+	TTF_Font *fm = ui_font(UI_F_MENU), *fs = ui_font(UI_F_META);
+	const SDL_Color soft = ui_fade(ui_col(th->text_soft, 255), op), dim = ui_fade(ui_col(th->text_dim, 255), op);
+	const int cx = (int)lroundf(x + w / 2.0f), cy = (int)lroundf(y + h / 2.0f);
+	char say[160];
+	int i;
+
+	if (!fm || !fs) return;
+	if (t->net_stage == TOUR_NET_LIST && wl->n > 0) {
+		const int rx = (int)lroundf(x + 26.0f), rw = (int)lroundf(w - 52.0f);
+
+		for (i = top; i < wl->n && i < top + NET_ROWS; i++) {
+			const int ry = (int)lroundf(y + 26.0f) + (i - top) * NET_ROW_H, mid = ry + NET_ROW_H / 2;
+			const bool f = i == sel;
+			const SDL_Color c = f ? ui_fade(ui_col(th->on_accent, 255), op) : soft;
+
+			if (f) ui_round_rect(r, &(SDL_Rect){ rx, ry, rw, NET_ROW_H }, DS_RADIUS_ROW, ui_fade(ui_col(th->accent, 255), op));
+			ui_text(r, fm, wl->nets[i].ssid, rx + 26, ui_cap_y(fm, mid), -1, c);
+			ui_text(r, fm, wl->vals[i], rx + rw - 26, ui_cap_y(fm, mid), 1, f ? c : dim);
+		}
+		return;
+	}
+	if (t->net_stage == TOUR_NET_JOINED) {
+		snprintf(say, sizeof say, T(S_WIFI_CONNECTED_TO), ssid);
+		ui_text(r, fm, say, cx, ui_cap_y(fm, cy), 0, soft);
+		return;
+	}
+	if (t->net_stage == TOUR_NET_FAILED) {
+		snprintf(say, sizeof say, T(S_WIFI_CONNECT_FAILED), ssid);
+		ui_text(r, fm, say, cx, ui_cap_y(fm, cy), 0, ui_fade(ui_col(th->warning, 255), op));
+		return;
+	}
+	ui_text(r, fs, t->net_stage == TOUR_NET_CONNECTING ? T(S_WIFI_CONNECTING)
+	               : t->net_stage == TOUR_NET_WAIT ? T(S_WIFI_TURNING_ON)
+	               : wl->scanning ? T(S_WIFIMENU_SCANNING) : T(S_WIFIMENU_NONE_FOUND),
+	        cx, ui_cap_y(fs, cy - 24), 0, soft);
+	if (t->net_stage == TOUR_NET_CONNECTING || t->net_stage == TOUR_NET_WAIT || wl->scanning) {
+		const int bw = 420, bx = cx - bw / 2, by = cy + 24;
+		const float k = (float)((now - t->net_at) % DS_MS_SWEEP) / DS_MS_SWEEP;
+		const float e = k < 0.5f ? 4.0f * k * k * k : 1.0f - powf(-2.0f * k + 2.0f, 3.0f) / 2.0f;
+
+		ui_round_rect(r, &(SDL_Rect){ bx, by, bw, 8 }, 4, ui_fade(ui_col(th->track, 255), op));
+		ui_round_rect(r, &(SDL_Rect){ bx + (int)lroundf(e * bw * 0.75f), by, bw / 4, 8 }, 4,
+		              ui_fade(ui_col(th->accent_ink, 255), op));
+	}
+}
+
+static const tour *g_tn_tour;
+
+static void net_stage(void *ctx, SDL_Renderer *r, float x, float y, float w, float h, float op, uint32_t now)
+{
+	(void)ctx;
+	if (g_tn_tour) tour_net_stage_draw(r, g_tn_tour, &g_tn.w, g_tn.sel, g_tn.top, g_tn.ssid, x, y, w, h, op, now);
+}
+
 /* "Show Tutorial is in MENU." over the shelf, after a skip at the first
  * start: for hold-short, in in move and out in fade-out, as a one-line
  * message is (8.2, 11.8). Any press but the levels' puts it away at once,
@@ -245,7 +550,7 @@ static void tour_apply(app *a, int c, int v, bool save)
 
 void tour_run(app *a, bool first)
 {
-	const tour_hooks hk = { tour_zyper_draw, tour_poweroff_draw, a, P_ROOT, sticks_stage };
+	const tour_hooks hk = { tour_zyper_draw, tour_poweroff_draw, a, P_ROOT, sticks_stage, net_stage };
 	tour t;
 	bool saved = false, shown = false, kept[TOUR_CHOICES] = { false };
 	int snd[IN_COUNT], n, i, at[TOUR_CHOICES], looked[TOUR_CHOICES];
@@ -278,6 +583,17 @@ void tour_run(app *a, bool first)
 	tour_lang_from(&t, (int)i18n_lang());
 	/* The sticks step where the sticks can be calibrated (the R36S's) */
 	tour_set_sticks(&t, plat_stick_tuning_here());
+	/* Get Online, as this handheld gets online (net_way), and the adapter's
+	 * port as it is printed, from its drawing's bottom edge */
+	tour_set_net(&t, net_way());
+	{
+		const td_model *m = dev_tutorial_model(plat_profile(), &plat_profile()->chords);
+		int k;
+
+		for (k = 0; m && m->ports && k < m->n_ports; k++)
+			if (m->ports[k].adapter) tour_net_port(&t, m->ports[k].otg);
+	}
+	g_tn_tour = &t;
 	tour_settings(a, at);
 	tour_choices_from(&t, at);
 	memcpy(looked, at, sizeof looked);
@@ -360,6 +676,14 @@ void tour_run(app *a, bool first)
 		if (t.step == TOUR_STICKS && !t.over && !g_ts.on) sticks_begin(now);
 		if (g_ts.on && (t.step != TOUR_STICKS || t.over)) sticks_end();
 		if (g_ts.on && !t.done) sticks_frame(&t, a->in.pressed, now);
+		/* Get Online's run, from the frame it comes on until it is left */
+		if (t.step == TOUR_ONLINE && !t.over && !g_tn.on) net_begin(&t, now);
+		if (g_tn.on && (t.step != TOUR_ONLINE || t.over)) net_end();
+		if (g_tn.on && !net_frame(a, &t, &hk, now)) {
+			net_end();
+			power_off(a);
+			break;
+		}
 		/* Each step as it comes on, for the checks that press through it
 		 * (check-menukeys) */
 		if (t.step != said_step) {
@@ -398,6 +722,8 @@ void tour_run(app *a, bool first)
 		ui_frame_rest(6);
 	}
 	sticks_end();
+	net_end();
+	g_tn_tour = NULL;
 	mk_tour(false);
 	tour_draw_free();
 	if (!saved) tour_save(db_dev(), &t);

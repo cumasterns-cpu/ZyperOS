@@ -772,6 +772,8 @@ beside a cubic one. One function each, in `src/design.h`.)*
 | **zyper-return** | 1000 | out | Zyper flying back in from the other side; his cape then folds away in exit |
 | **tour-reward** | 1100 | - | a tutorial step's reward, before the next |
 | **tour-pulse** | 440 | - | the right glyph's two pulses after a press of the wrong button |
+| **plug-in** | 600 | out | the first start's adapter step: the USB Wi-Fi adapter coming up to the handheld's port |
+| **plug-push** | 180 | in | the adapter going into the port, the last 1.5 mm, ending on its click |
 | **hold-unlock** | 2000 | - | MP4's lock: SELECT and START held together this long unlock it |
 | **hold-power** | 1000 | - | POWER held this long turns the handheld off with Power Button on Hold, and starts the charging screen's handheld |
 | **arm-tap** | 40 | - | the motor's one short pulse as any hold on the settings pill is full (POWER's, SELECT's becoming MENU, Hold to Unlock opening, MENU+START's), at MENU > Sound > Rumble's level; none with no motor or with Rumble off |
@@ -2377,6 +2379,7 @@ for the reward, and a wrong press tilted, nudged and answered.)*
 | Brightness | MENU+VOL: the MENU pill, a plus and the rocker (F1 and F2 on the Brick) | the stand-in bar's sun steps up | the chord, which changes the real brightness |
 | Power | POWER | the shelf fades to the ground and the power-off's own frames play small, "Saved. See you soon." | POWER, which in this step only does not turn the handheld off; the line under it says so, and after the press it says to hold POWER for 10 s only if the screen stops answering |
 | Calibrate the Sticks (11.74), only where the sticks can be calibrated | the stick measured as the handheld prints its click, L3 then R3, lit on the handheld | the calibration's own measure on the stage: "Let go of both sticks." while a ring fills, then "Spin the left stick all the way round." with the circle and the outline growing, then the right stick; "Saved. Every push now reaches the end." | the measure ends by itself, both sticks done and kept; every button press is a wrong one but Y from a stick's spin on, which skips that stick (the other is measured, or with both skipped the step ends with nothing kept); START skips it, leaving the sticks as they were |
+| Get Online (below), only where the handheld has a way to a network and no network saved | none: the stage is the networks, or the adapter going into the port | the join: "Join Wi-Fi", the networks the radio hears on the stage; the adapter step (a handheld whose Wi-Fi is a USB adapter, none in): "Add Wi-Fi", the adapter going into the port, a loop | a network joined (its reward), or B, Later (the next step, no reward); START skips; no press is a wrong one |
 | Theme | none: the choices side by side | the home screen in Light and in Dark | A, on the one focused |
 | Home Screen | none | the home screen in Spotlight, in Gallery and in Grid | A |
 | Sounds | none | four tiles, Wood, Glass, Bubble and Off, heard as they are focused | A |
@@ -2459,7 +2462,7 @@ of the player's own goes on from wherever the loop was.
   40 bits of confetti falling and turning, in **accent** and **accent-ink**
   only: lime is success (3.3). Its A is heard from 600 ms, so the A that ends
   the last reward does not skip it.
-- **Progress**: a 40 x 6 segment for each lesson and each choice (17, or 16 without menu music), at the top center, y 32: done
+- **Progress**: a 40 x 6 segment for each lesson, the sticks step, Get Online and each choice (17, or 16 without menu music, one more for each of the two steps where they come), at the top center, y 32: done
   **accent-ink**, current **text**, to come **track**. In the volume and
   brightness steps the real bar covers it while it shows.
 - **Stage**: 680 x 340 at (172, 84), **ground** mixed a third toward
@@ -2626,6 +2629,69 @@ of the player's own goes on from wherever the loop was.
     and A, B, X and Y show it in the lessons after. F1 and F2 lit together
     take one ring, as VOL's does. As tall as the Pixel 2: 2.6 units a
     millimetre facing front, 2.9 turned to a side, 2.45 at the back.
+- **Get Online** *(my picks in the first start lab, 2026-12-16: one setup
+  step, Get Online, after the buttons and before the choices; B is Later on
+  it; the password on the handheld's keyboard; the adapter shown as a
+  close-up of the port; what the start leaves out told as a tip at the
+  moment it can first be used)*: after the power step (and the sticks step)
+  and before the choices, the one step that is not about a button. A network
+  unlocks the most at once: the clock and the time zone (Date & Time's
+  Auto), covers, achievements, System Update, File Transfer over Wi-Fi,
+  Player 2, the Link Cable, Sync and PortMaster. Which way it goes is the
+  handheld's (src/tour_screen.c, net_way): **the join** on a handheld with
+  Wi-Fi of its own (`DEV_WIFI_BUILTIN`) or with an adapter in; **the adapter
+  step** on one whose Wi-Fi is a USB adapter (`DEV_WIFI_ADAPTER`: the Pixel 2,
+  the R36S family) with none in; **no step** on one with no way to a network
+  (`DEV_WIFI_NONE`, the G350) or with a network saved already (a
+  `network={` in the card's wifi/wpa_supplicant.conf: nothing to ask). No
+  handheld column (the step teaches no button, as the choices); the stage at
+  (172, 84), the title, line and note on 11.10's lines, no glyph. The legend
+  is B's "Later" left of START's "Skip" while the step waits for the player.
+  No press is a wrong one in it.
+  - **The join**: "Join Wi-Fi", "For covers, achievements, updates and
+    Player 2.", "Change it later in MENU > Wi-Fi." On the stage, the
+    networks the radio hears, four at a time in 72-unit rows inset 26, the
+    one under the cursor filled in **accent** at **radius.row**, its words in
+    **on-accent**; a name in **menu** **text-soft** at the left, its signal
+    ("Strong", "Good - open") in **text-dim** at the right, the Wi-Fi
+    screen's own words. UP and DOWN move and go round, A joins (the
+    handheld's keyboard, 11.5, over the step and its scrim, for a password
+    not saved), Y scans again, B is Later. The radio, the scan and the join
+    are the Wi-Fi screen's (MENU > Wi-Fi): a radio that is off is turned on
+    for the step without waiting for it ("Turning Wi-Fi on...", then
+    "Scanning..." with **sweep**'s bar), and turned off again if the step is
+    left with no network; a joined network is saved and the radio's setting
+    with it, as MENU > Wi-Fi does. "Connecting..." while it joins; "Connected
+    to Home" for 1.2 s, the line "Covers, achievements, updates and Player 2
+    now work.", then the reward ("Got it!"); "Could not connect to Home" in
+    **warning** for **hold-short**, then the list again, the network still
+    under the cursor.
+  - **The adapter step**: "Add Wi-Fi", "Plug a USB Wi-Fi adapter into the
+    USB-C port." (the R36S family's "...into the OTG port.", as printed
+    there), "No adapter? A phone's USB tethering works too." On the stage, a
+    close-up of the handheld's bottom from its flat drawing (src/device/
+    td_model.h: the body, the glass, the well, the keys, and the bottom
+    edge's openings, `ports`: the Pixel 2's USB-C 2.0 mm right of the middle
+    and its jack from tools/build-pixel2-model.py; the R36S's and the
+    RGB20S's DC, jack and OTG from their model builders, whose places are a
+    guess there), 124 mm across the stage, the adapter's port in the middle
+    and the bottom edge 35 mm down, in the theme's roles as the tutorial's
+    handheld; the adapter in its own materials (3.1): a USB-C to USB-A
+    adapter in aluminium, 13.6 by 17 mm, its plug's tongue 8.25 by 6.65, a
+    nano Wi-Fi dongle in it, black, 15 by 7.1, its light blue when lit. Its
+    run (tour_plug_now): it comes up from 40 mm under the port to 1.5 mm in
+    **plug-in** (600, out), waits 150 ms, goes in the last 1.5 mm in
+    **plug-push** (180, in) and clicks; the handheld nudges 0.6 mm up in
+    **press** and back in **quick**; the light blinks every 250 ms and three
+    Wi-Fi arcs come in **quick**, 120 apart, in **accent-ink**; the port's
+    ring in **accent** pulses until the adapter is at it and goes in
+    **fade-out**. No overshoot. While no adapter is in, the run is a loop of
+    3.7 s, faded out over its last **fade-out**. Once one is in (the profile's
+    plat_has_wifi, looked at every 500 ms), the run plays once from that
+    moment with **accept** at its click, the line says "Adapter found.
+    Turning Wi-Fi on...", the note goes, and when the run is over the join
+    comes, from its start. A model with no ports known (the R36H's) shows the
+    adapter alone.
 - **The choices**: after the power step's reward and before the finish,
   four steps make the handheld the player's - **Theme** (Appearance, Light
   or Dark), **Home Screen** (Spotlight, Gallery or Grid), **Sounds** (UI Sounds:

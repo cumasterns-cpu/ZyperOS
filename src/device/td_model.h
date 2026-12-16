@@ -152,6 +152,13 @@ typedef struct {
 	const td_flat_key *look;
 } td_flat_part;
 
+/* An opening on the bottom edge, for the first start's adapter step
+ * (src/tourdraw.c): a USB-C port or the jack, its middle across (mm from
+ * the body's middle, right positive) and its width; `adapter` the port a USB
+ * Wi-Fi adapter goes into, `otg` printed OTG beside it (the R36S family's) */
+typedef enum { TD_PORT_USBC, TD_PORT_JACK } td_port_kind;
+typedef struct { float x, w; td_port_kind kind; bool adapter, otg; } td_port;
+
 typedef struct td_model {
 	const char *name;
 	td_art      art;
@@ -176,6 +183,10 @@ typedef struct td_model {
 	/* The handheld drawn flat (above), NULL where it has none yet: desk
 	 * mode then shows the screen alone, and the Simulator cannot draw it */
 	const td_flat *flat;
+	/* The bottom edge's openings, left to right; NULL where they are not
+	 * known (the adapter step then shows the adapter alone) */
+	const td_port *ports;
+	int         n_ports;
 } td_model;
 
 /* The flat drawing's keys of `m`, in the model's order, into `out` (room

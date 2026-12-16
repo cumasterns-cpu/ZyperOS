@@ -77,6 +77,7 @@ typedef enum {
 	TOUR_MENU, TOUR_QUIT, TOUR_LOCK, TOUR_UNLOCK,
 	TOUR_SELECT, TOUR_VOL, TOUR_BRIGHT, TOUR_POWER,
 	TOUR_STICKS,
+	TOUR_ONLINE,
 	TOUR_THEME, TOUR_HOME, TOUR_SOUNDS, TOUR_MUSIC,
 	TOUR_FINISH,
 	TOUR_STEPS
@@ -100,9 +101,29 @@ typedef enum {
 #define TOUR_FIRST_LESSON TOUR_MOVE
 #define TOUR_LESSONS      (TOUR_POWER - TOUR_MOVE + 1)
 
+/* Get Online, after the buttons and before the choices (my picks in the
+ * first start lab, 2026-12-16: one setup step, after the buttons, B is
+ * Later on it, the password on the handheld's keyboard). Which way it goes
+ * is the handheld's (tour_set_net): the join on one with Wi-Fi of its own or
+ * an adapter in; on one whose Wi-Fi is a USB adapter and has none in, the
+ * adapter step, the adapter going into the port, which goes on to the join
+ * once one is plugged in; no step on one with no way to a network (the
+ * G350) or with a network saved already. The caller runs the radio, the
+ * list and the keyboard (src/tour_screen.c), as it runs the sticks' measure,
+ * and says where it is (tour_net_at); B is Later (tour_net_later), the join
+ * its reward (tour_net_done). */
+typedef enum { TOUR_NET_NONE, TOUR_NET_JOIN, TOUR_NET_ADAPTER } tour_net;
+/* Where the join is, for its words and its stage: the radio coming on and
+ * the first scan, the list, connecting, joined (the reward follows), and a
+ * join that failed. The adapter step's: waiting for one, and one plugged in
+ * (its animation runs once from that moment, then the join comes). */
+enum { TOUR_NET_WAIT, TOUR_NET_LIST, TOUR_NET_CONNECTING, TOUR_NET_JOINED, TOUR_NET_FAILED };
+enum { TOUR_PLUG_WAIT, TOUR_PLUG_IN };
+
 /* The four that ask, after them, and the sticks step between where the
  * handheld has it. The progress strip counts them all: 17, or 16 on a card
- * with no menu music, and one more with the sticks step. */
+ * with no menu music, one more with the sticks step and one more with Get
+ * Online. */
 #define TOUR_FIRST_CHOICE TOUR_THEME
 #define TOUR_CHOICES      (TOUR_MUSIC - TOUR_THEME + 1)
 #define TOUR_CHOICE_MAX   4    /* the most any of them offers: the sounds' */
@@ -355,6 +376,13 @@ typedef struct {
 	 * the stick measured, 0 the left */
 	bool      sticks;
 	int       sticks_stage, sticks_stick;
+	/* Get Online (tour_set_net): which way it goes, TOUR_NET_NONE for no
+	 * step; where the caller's join or adapter is (tour_net_at), and since
+	 * when; the adapter's port as the handheld prints it (tour_net_port) */
+	tour_net  net;
+	int       net_stage;
+	uint32_t  net_at;
+	bool      net_otg;
 } tour;
 
 /* The language that was on when the tutorial started, which the cursor
@@ -435,6 +463,31 @@ int tour_sticks_done(tour *t, uint32_t now);
  * was kept, so no reward and no "Saved": the step is left for the next, as
  * if it were passed. The sound to play, TOUR_QUIET out of the step. */
 int tour_sticks_skipped(tour *t, uint32_t now);
+/* Get Online: which way it goes (tour_net), said as the tutorial starts and
+ * again when it changes (an adapter plugged in during the adapter step makes
+ * it the join; the step itself stays). TOUR_NET_NONE before the step comes
+ * takes it out. */
+void tour_set_net(tour *t, tour_net n);
+/* The adapter's port is the one printed OTG (the R36S family's), not the
+ * USB-C port (the Pixel 2's), for the adapter step's line */
+void tour_net_port(tour *t, bool otg);
+/* Where the caller's join or adapter is (TOUR_NET_* or TOUR_PLUG_*), said
+ * every frame of the step; a change starts its clock */
+void tour_net_at(tour *t, int stage, uint32_t now);
+/* Joined: the step's reward. The sound it plays, or TOUR_QUIET outside the
+ * step or once it has landed. */
+int tour_net_done(tour *t, uint32_t now);
+/* B, Later: the step left for the next with no reward, as the sticks' skip
+ * leaves it. The sound to play (back), TOUR_QUIET out of the step. */
+int tour_net_later(tour *t, uint32_t now);
+/* The adapter step's plug-in, ms since the adapter went in, or since its
+ * loop started while it waits for one: where the adapter is above or in the
+ * port, in millimetres from home (0 in, all the way), the handheld's nudge
+ * at the click, the adapter's light, and its three Wi-Fi arcs, 0 to 1 each.
+ * The loop comes round every TOUR_PLUG_LOOP_MS while no adapter is in. */
+#define TOUR_PLUG_LOOP_MS 3700
+typedef struct { float dy, nudge, arcs[3], ring, op; bool light, clicked; } tour_plug_at;
+tour_plug_at tour_plug_now(const tour *t, uint32_t now);
 /* The progress strip: how many segments, and which this step is (the
  * finish: all of them, done). The welcome has none. */
 int tour_segments(const tour *t);

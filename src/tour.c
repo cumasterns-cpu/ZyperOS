@@ -83,6 +83,11 @@ typedef struct {
 
 /* The sticks step's measure, where it is (tour_sticks_at): its words */
 static int g_sticks_stage, g_sticks_stick;
+/* Get Online's way, where it is and the adapter's port (tour_set_net,
+ * tour_net_at, tour_net_port): its words */
+static tour_net g_net;
+static int g_net_stage;
+static bool g_net_otg;
 
 /* MENU's chords, for the MENU lesson and the lock's (tour_menu_keys), and
  * how long SELECT and START open the lock (tour_lock_hold) */
@@ -160,6 +165,10 @@ static const step_def STEPS[TOUR_STEPS] = {
 	[TOUR_STICKS]  = { S_TOUR_STICKS_TITLE, S_STICKS_REST, NO_TEXT,
 	                   S_STICKS_REST_NOTE, S_TOUR_STICKS_DONE,
 	                   TG_STICK, "L3", NO_TEXT, NULL, NULL, NULL },
+	/* Get Online: its words are the way's and where it is (tour_net_at);
+	 * no glyph and no loop, the stage is the caller's list or the adapter */
+	[TOUR_ONLINE]  = { S_TOUR_NET_JOIN_TITLE, S_TOUR_NET_JOIN_LINE, NO_TEXT,
+	                   S_TOUR_NET_JOIN_NOTE, NO_TEXT, TG_FACE, NULL, NO_TEXT, NULL, NULL, NULL },
 	/* The choices: no glyph, the choices themselves side by side, and the
 	 * row MENU keeps them in named in the note. */
 	[TOUR_THEME]   = { S_TOUR_THEME_TITLE, S_TOUR_CHOICE_LOOK, NO_TEXT,
@@ -270,6 +279,16 @@ const tour_info *tour_step_info(tour_step s)
 		info[s].note = T(stage == 0 ? S_STICKS_REST_NOTE : stage == 1 ? S_STICKS_SPIN_NOTE
 		                 : stick ? S_STICKS_HOLD_SAVE : S_STICKS_HOLD_NEXT);
 		info[s].label = stick ? "R3" : "L3";
+	}
+	if (s == TOUR_ONLINE && g_net == TOUR_NET_ADAPTER) {
+		/* The adapter step: where it goes, the phone's tethering as the
+		 * other way in its note; once one is in, that it was found */
+		info[s].title = T(S_TOUR_NET_ADAPTER_TITLE);
+		info[s].line = T(g_net_stage == TOUR_PLUG_IN ? S_TOUR_NET_ADAPTER_FOUND
+		                 : g_net_otg ? S_TOUR_NET_ADAPTER_LINE_OTG : S_TOUR_NET_ADAPTER_LINE_USBC);
+		info[s].note = g_net_stage == TOUR_PLUG_IN ? NULL : T(S_TOUR_NET_ADAPTER_NOTE);
+	} else if (s == TOUR_ONLINE && g_net_stage == TOUR_NET_JOINED) {
+		info[s].line = T(S_TOUR_NET_JOIN_LINE_DONE);
 	}
 	if (s == TOUR_MENU) {
 		static char note[200], shot[24];
@@ -869,7 +888,8 @@ static void enter(tour *t, tour_step s, uint32_t now)
 static tour_step next_step(const tour *t, tour_step s)
 {
 	s = (tour_step)(s + 1);
-	if (s == TOUR_STICKS && !t->sticks) s = TOUR_THEME;
+	if (s == TOUR_STICKS && !t->sticks) s = TOUR_ONLINE;
+	if (s == TOUR_ONLINE && t->net == TOUR_NET_NONE) s = TOUR_THEME;
 	if (s == TOUR_MUSIC && !t->music) s = TOUR_FINISH;
 	return s;
 }
@@ -903,9 +923,92 @@ void tour_sticks_at(tour *t, int stage, int stick)
 	t->sticks_stick = g_sticks_stick = stick ? 1 : 0;
 }
 
+static int landed(tour *t, uint32_t now);
+
+void tour_set_net(tour *t, tour_net n)
+{
+	if (n != t->net) t->net_stage = 0;
+	t->net = g_net = n;
+	g_net_stage = t->net_stage;
+}
+
+void tour_net_port(tour *t, bool otg)
+{
+	t->net_otg = g_net_otg = otg;
+}
+
+void tour_net_at(tour *t, int stage, uint32_t now)
+{
+	if (stage != t->net_stage) t->net_at = now;
+	t->net_stage = g_net_stage = stage;
+}
+
+int tour_net_done(tour *t, uint32_t now)
+{
+	if (t->over || t->step != TOUR_ONLINE || t->done) return TOUR_QUIET;
+	return landed(t, now);
+}
+
+int tour_net_later(tour *t, uint32_t now)
+{
+	if (t->over || t->step != TOUR_ONLINE || t->done) return TOUR_QUIET;
+	enter(t, next_step(t, t->step), now);
+	return DS_SOUND_BACK;
+}
+
+/* The adapter's run, ms from its start, on DESIGN.md 8.2's tokens: it comes
+ * up from 40 mm under the port to 1.5 mm in plug-in, waits a beat, goes in
+ * the last 1.5 mm in plug-push and clicks; the handheld nudges 0.6 mm in
+ * press and back in quick; the adapter's light blinks every 250 ms and the
+ * three arcs come in quick, 120 apart. The lime ring round the port pulses
+ * until the adapter is at it, then goes in fade-out. Waiting for one, the
+ * run is a loop, faded out over its last fade-out and begun again. */
+#define PLUG_COME_AT   400
+#define PLUG_WAIT_MS   150
+#define PLUG_FROM_MM   40.0f
+#define PLUG_NEAR_MM   1.5f
+#define PLUG_NUDGE_MM  0.6f
+#define PLUG_BLINK_MS  250
+#define PLUG_ARC_GAP   120
+#define PLUG_PUSH_AT   (PLUG_COME_AT + DS_MS_PLUG_IN + PLUG_WAIT_MS)
+#define PLUG_CLICK_AT  (PLUG_PUSH_AT + DS_MS_PLUG_PUSH)
+#define PLUG_ARCS_AT   (PLUG_CLICK_AT + DS_MS_PRESS + DS_MS_QUICK - 80)
+#define PLUG_END_AT    (TOUR_PLUG_LOOP_MS - 400)
+
+static float seg(int tl, int at, int ms)
+{
+	const float k = ms > 0 ? (float)(tl - at) / (float)ms : 1.0f;
+
+	return k < 0.0f ? 0.0f : k > 1.0f ? 1.0f : k;
+}
+
+tour_plug_at tour_plug_now(const tour *t, uint32_t now)
+{
+	tour_plug_at p = { 0 };
+	const bool in = t->net_stage == TOUR_PLUG_IN;
+	int tl = in ? since(now, t->net_at) : since(now, t->step_at) - LOOP_DELAY_MS;
+	int i;
+
+	if (!in) tl = tl < 0 ? 0 : tl % TOUR_PLUG_LOOP_MS;
+	if (tl < PLUG_PUSH_AT)
+		p.dy = PLUG_NEAR_MM + (PLUG_FROM_MM - PLUG_NEAR_MM) * (1.0f - curve(TC_OUT, seg(tl, PLUG_COME_AT, DS_MS_PLUG_IN)));
+	else
+		p.dy = PLUG_NEAR_MM * (1.0f - curve(TC_IN, seg(tl, PLUG_PUSH_AT, DS_MS_PLUG_PUSH)));
+	p.clicked = tl >= PLUG_CLICK_AT;
+	if (p.clicked)
+		p.nudge = PLUG_NUDGE_MM * curve(TC_OUT, seg(tl, PLUG_CLICK_AT, DS_MS_PRESS))
+		        * (1.0f - curve(TC_OUT, seg(tl, PLUG_CLICK_AT + DS_MS_PRESS, DS_MS_QUICK)));
+	p.light = tl >= PLUG_ARCS_AT && (tl - PLUG_ARCS_AT) / PLUG_BLINK_MS % 2 == 0;
+	for (i = 0; i < 3; i++) p.arcs[i] = curve(TC_OUT, seg(tl, PLUG_ARCS_AT + i * PLUG_ARC_GAP, DS_MS_QUICK));
+	p.ring = tl < PLUG_PUSH_AT ? 0.55f + 0.45f * sinf((float)tl / 140.0f)
+	       : 1.0f - seg(tl, PLUG_PUSH_AT, DS_MS_FADE_OUT);
+	p.op = in ? 1.0f : 1.0f - seg(tl, PLUG_END_AT, DS_MS_FADE_OUT);
+	return p;
+}
+
 int tour_segments(const tour *t)
 {
-	return TOUR_LESSONS + (t->sticks ? 1 : 0) + TOUR_CHOICES - (t->music ? 0 : 1);
+	return TOUR_LESSONS + (t->sticks ? 1 : 0) + (t->net ? 1 : 0) + TOUR_CHOICES - (t->music ? 0 : 1);
 }
 
 int tour_segment(const tour *t)
@@ -913,13 +1016,18 @@ int tour_segment(const tour *t)
 	if (t->step == TOUR_LANG || t->step == TOUR_WELCOME) return -1;
 	if (t->step == TOUR_FINISH) return tour_segments(t);
 	if (t->step == TOUR_STICKS) return TOUR_LESSONS;
-	if (tour_choice_of(t->step) >= 0) return TOUR_LESSONS + (t->sticks ? 1 : 0) + tour_choice_of(t->step);
+	if (t->step == TOUR_ONLINE) return TOUR_LESSONS + (t->sticks ? 1 : 0);
+	if (tour_choice_of(t->step) >= 0)
+		return TOUR_LESSONS + (t->sticks ? 1 : 0) + (t->net ? 1 : 0) + tour_choice_of(t->step);
 	return t->step - TOUR_FIRST_LESSON;
 }
 
 void tour_start(tour *t, uint32_t now, const dev_chords *c, const td_model *model)
 {
 	memset(t, 0, sizeof *t);
+	g_net = TOUR_NET_NONE;
+	g_net_stage = 0;
+	g_net_otg = false;
 	t->bright = c->bright;
 	t->menu_release = c->menu_on_release;
 	t->model = model;
@@ -1121,6 +1229,10 @@ int tour_press(tour *t, tour_key k, uint32_t now)
 		t->end_at = now;
 		return DS_SOUND_ACCEPT;
 	}
+	/* Get Online: its keys are the caller's list and keyboard, B its Later
+	 * (tour_net_later), the join its reward (tour_net_done); no press is
+	 * a wrong one there */
+	if (t->step == TOUR_ONLINE) return TOUR_QUIET;
 	if (t->done || in_step < DEAF_MS) return TOUR_QUIET;
 	/* A choice: LEFT and RIGHT look, round its choices, and A keeps the one
 	 * looked at; the caller applies and saves them. Anything else is a

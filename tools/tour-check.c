@@ -49,12 +49,15 @@ static const tour_key RIGHT[TOUR_STEPS] = {
 	[TOUR_FINISH] = TK_A,
 };
 
-/* The step after `s` in a walk: the sticks step only with `sticks`, the
- * menu music's only with `music` */
+/* The step after `s` in a walk: the sticks step only with `sticks`, Get
+ * Online only with `net`, the menu music's only with `music` */
+static bool g_walk_net;
+
 static tour_step walk_next(tour_step s, bool sticks, bool music)
 {
 	s = (tour_step)(s + 1);
-	if (s == TOUR_STICKS && !sticks) s = TOUR_THEME;
+	if (s == TOUR_STICKS && !sticks) s = TOUR_ONLINE;
+	if (s == TOUR_ONLINE && !g_walk_net) s = TOUR_THEME;
 	if (s == TOUR_MUSIC && !music) s = TOUR_FINISH;
 	return s;
 }
@@ -77,6 +80,7 @@ static void walk(bool fn, bool music, bool sticks)
 	tour_pose(&t, TOUR_WELCOME, now, 0, -1, DEV(fn));
 	tour_set_music(&t, music);
 	tour_set_sticks(&t, sticks);
+	tour_set_net(&t, g_walk_net ? TOUR_NET_JOIN : TOUR_NET_NONE);
 	ck(t.step == TOUR_WELCOME && !t.over, "it starts on the welcome");
 	now += 300;
 	ck(tour_press(&t, TK_A, now) == DS_SOUND_ACCEPT, "A on the welcome is accept");
@@ -110,6 +114,12 @@ static void walk(bool fn, bool music, bool sticks)
 			   "Unlock the Screen: SELECT and START held start its bar");
 			snd = tour_hold(&t, true, true, now + 2000);
 			now += 2000;
+		} else if (s == TOUR_ONLINE) {
+			/* The join's keys are the caller's; the join is its reward */
+			ck(tour_press(&t, TK_A, now) == TOUR_QUIET && tour_press(&t, TK_B, now) == TOUR_QUIET && !t.done &&
+			   !t.wrong, "Get Online: A and B are the caller's, no wrong press");
+			snd = tour_net_done(&t, now + 100);
+			now += 100;
 		} else if (s == TOUR_STICKS) {
 			/* The measure kept: the caller says so */
 			ck(tour_press(&t, TK_A, now) == DS_SOUND_DENY && !t.done, "the sticks step: A is a wrong press");
@@ -133,7 +143,8 @@ static void walk(bool fn, bool music, bool sticks)
 		ck(t.step == walk_next((tour_step)s, sticks, music), "and then the next step comes on by itself");
 		ck(t.had_reward && t.last_step == (tour_step)s, "with the last reward still going");
 	}
-	ck(rewards == TOUR_LESSONS + sticks + TOUR_CHOICES - !music, "a reward a lesson, the sticks and a choice");
+	ck(rewards == TOUR_LESSONS + sticks + g_walk_net + TOUR_CHOICES - !music,
+	   "a reward a lesson, the sticks, Get Online and a choice");
 	ck(t.step == TOUR_FINISH, "the finish follows the last choice");
 	ck(tour_press(&t, TK_A, now + 599) == TOUR_QUIET && !t.over,
 	   "the finish is deaf for 600 ms, so the A of the last reward does not end it");
@@ -202,14 +213,17 @@ static void choices(void)
 	ck(tour_segments(&t) == TOUR_LESSONS + TOUR_CHOICES && TOUR_LESSONS + TOUR_CHOICES == 17,
 	   "with it, 17");
 	for (c = TOUR_MOVE; c <= TOUR_MUSIC; c++) {
-		if (c == TOUR_STICKS) continue;
+		if (c == TOUR_STICKS || c == TOUR_ONLINE) continue;
 		tour_pose(&t, (tour_step)c, T0, 2000, -1, DEV(false));
 		tour_set_music(&t, true);
-		ck(tour_segment(&t) == c - TOUR_MOVE - (c > TOUR_STICKS),
+		ck(tour_segment(&t) == c - TOUR_MOVE - (c > TOUR_STICKS) - (c > TOUR_ONLINE),
 		   "a step's segment is its place after the welcome");
 		tour_set_sticks(&t, true);
-		ck(tour_segment(&t) == c - TOUR_MOVE, "...counting the sticks step where it comes");
+		ck(tour_segment(&t) == c - TOUR_MOVE - (c > TOUR_ONLINE), "...counting the sticks step where it comes");
+		tour_set_net(&t, TOUR_NET_JOIN);
+		ck(tour_segment(&t) == c - TOUR_MOVE, "...and Get Online where it comes");
 	}
+	tour_set_net(&t, TOUR_NET_NONE);
 	tour_set_sticks(&t, true);
 	ck(tour_segments(&t) == 18, "with the sticks step, 18");
 	tour_pose(&t, TOUR_SOUNDS, T0, 2000, 0, DEV(false));
@@ -1332,13 +1346,100 @@ static void sticks(void)
 	ck(tour_sticks_done(&t, T0) == TOUR_QUIET && !t.done, "the measure's end lands no other step");
 }
 
+/* Get Online (my picks in the first start lab, 2026-12-16): after the
+ * buttons and the sticks step, before the choices; only where the caller
+ * says there is a way; B is Later, the join its reward; the adapter step's
+ * words, and its adapter going in */
+static void online(void)
+{
+	tour t;
+	tour_plug_at p, q;
+	int ms;
+
+	printf("Get Online:\n");
+	tour_pose(&t, TOUR_POWER, T0, 2000, 0, DEV(false));
+	tour_set_music(&t, true);
+	tour_set_net(&t, TOUR_NET_JOIN);
+	ck(tour_segments(&t) == 18 && tour_segment(&t) == TOUR_POWER - TOUR_MOVE,
+	   "with a way to a network, 18 segments");
+	tour_tick(&t, T0 + DS_MS_TOUR_REWARD);
+	ck(t.step == TOUR_ONLINE && tour_segment(&t) == TOUR_LESSONS, "and Get Online follows Power");
+	ck(!strcmp(tour_step_info(TOUR_ONLINE)->title, "Join Wi-Fi") &&
+	   !strcmp(tour_step_info(TOUR_ONLINE)->line, "For covers, achievements, updates and Player 2.") &&
+	   !strcmp(tour_step_info(TOUR_ONLINE)->note, "Change it later in MENU > Wi-Fi."), "the join's words");
+	ck(tour_press(&t, TK_X, T0 + DS_MS_TOUR_REWARD + 400) == TOUR_QUIET && !t.wrong,
+	   "a key the step does not use is no wrong press: the list is the caller's");
+	tour_net_at(&t, TOUR_NET_JOINED, T0 + DS_MS_TOUR_REWARD + 500);
+	ck(!strcmp(tour_step_info(TOUR_ONLINE)->line, "Covers, achievements, updates and Player 2 now work."),
+	   "joined: what it gives now works");
+	ck(tour_net_done(&t, T0 + DS_MS_TOUR_REWARD + 600) == DS_SOUND_REWARD && t.done, "joined: rewarded");
+	ck(tour_net_done(&t, T0 + DS_MS_TOUR_REWARD + 700) == TOUR_QUIET, "once");
+	tour_tick(&t, T0 + 2 * DS_MS_TOUR_REWARD + 600);
+	ck(t.step == TOUR_THEME, "and Theme comes on");
+	/* Later */
+	tour_pose(&t, TOUR_POWER, T0, 2000, 0, DEV(false));
+	tour_set_music(&t, true);
+	tour_set_net(&t, TOUR_NET_JOIN);
+	tour_tick(&t, T0 + DS_MS_TOUR_REWARD);
+	ck(tour_net_later(&t, T0 + DS_MS_TOUR_REWARD + 500) == DS_SOUND_BACK && t.step == TOUR_THEME && !t.done,
+	   "B, Later: Theme comes on at once, with no reward");
+	ck(tour_net_later(&t, T0 + DS_MS_TOUR_REWARD + 600) == TOUR_QUIET, "and only in its step");
+	/* No way: no step */
+	tour_pose(&t, TOUR_POWER, T0, 2000, 0, DEV(false));
+	tour_set_music(&t, true);
+	tour_tick(&t, T0 + DS_MS_TOUR_REWARD);
+	ck(t.step == TOUR_THEME && tour_segments(&t) == 17, "no way to a network: no step, 17 segments");
+	/* The sticks step, then Get Online */
+	tour_pose(&t, TOUR_STICKS, T0, 2000, 0, DEV(false));
+	tour_set_music(&t, true);
+	tour_set_sticks(&t, true);
+	tour_set_net(&t, TOUR_NET_ADAPTER);
+	tour_tick(&t, T0 + DS_MS_TOUR_REWARD);
+	ck(t.step == TOUR_ONLINE && tour_segments(&t) == 19, "after the sticks step, 19 segments in all");
+	/* The adapter step */
+	tour_net_port(&t, false);
+	ck(!strcmp(tour_step_info(TOUR_ONLINE)->title, "Add Wi-Fi") &&
+	   !strcmp(tour_step_info(TOUR_ONLINE)->line, "Plug a USB Wi-Fi adapter into the USB-C port.") &&
+	   !strcmp(tour_step_info(TOUR_ONLINE)->note, "No adapter? A phone's USB tethering works too."),
+	   "the adapter step's words, the Pixel 2's port");
+	tour_net_port(&t, true);
+	ck(!strcmp(tour_step_info(TOUR_ONLINE)->line, "Plug a USB Wi-Fi adapter into the OTG port."),
+	   "the R36S family's");
+	/* Its loop: the adapter comes up and goes in, never past home */
+	for (ms = 0; ms < TOUR_PLUG_LOOP_MS; ms += 10) {
+		p = tour_plug_now(&t, t.step_at + 500 + (uint32_t)ms);
+		q = tour_plug_now(&t, t.step_at + 500 + (uint32_t)ms + 10);
+		ck(p.dy >= 0.0f && p.dy <= 40.0f, "the adapter between 40 mm under the port and in it");
+		if (p.dy > 0.0f && q.clicked == p.clicked) ck(q.dy <= p.dy, "and only ever going up, no overshoot");
+	}
+	p = tour_plug_now(&t, t.step_at + 500 + 2000);
+	ck(p.dy == 0.0f && p.clicked && p.arcs[2] > 0.99f, "in by 2 s, clicked, its arcs on");
+	p = tour_plug_now(&t, t.step_at + 500 + TOUR_PLUG_LOOP_MS + 100);
+	ck(p.dy > 30.0f, "and round again while no adapter is in");
+	tour_net_at(&t, TOUR_PLUG_IN, T0 + 9000);
+	ck(!strcmp(tour_step_info(TOUR_ONLINE)->line, "Adapter found. Turning Wi-Fi on...") &&
+	   !tour_step_info(TOUR_ONLINE)->note, "one plugged in: found, the tethering note gone");
+	p = tour_plug_now(&t, T0 + 9000 + TOUR_PLUG_LOOP_MS + 500);
+	ck(p.dy == 0.0f && p.op == 1.0f, "and it stays in");
+	tour_set_net(&t, TOUR_NET_JOIN);
+	ck(t.net_stage == 0 && !strcmp(tour_step_info(TOUR_ONLINE)->title, "Join Wi-Fi"),
+	   "then the join, from its start");
+	tour_pose(&t, TOUR_ONLINE, T0, 2000, -1, DEV(false));
+	ck(tour_press(&t, TK_START, T0) == DS_SOUND_BACK && t.over && t.skipped, "START skips it");
+}
+
 int main(void)
 {
 	language();
 	walk(false, false, false);
 	walk(true, true, false);
 	walk(false, true, true);
+	g_walk_net = true;
+	walk(true, true, true);
+	walk(false, false, false);
+	g_walk_net = false;
 	sticks();
+	online();
 	choices();
 	deaf();
 	start_skips();
