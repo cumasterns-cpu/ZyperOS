@@ -18,6 +18,10 @@ jobs:
       # (mk/payload.sh가 하나라도 없으면 빌드를 거부함)
       - run: sh mk/fetch-vendor.sh
       - run: |
+          mkdir -p vendor/cores
+          curl -L -o /tmp/mgba.zip https://buildbot.libretro.com/nightly/linux/aarch64/latest/mgba_libretro.so.zip
+          unzip -o /tmp/mgba.zip -d vendor/cores/
+      - run: |
           for s in dsperate fake08 flycast2021 scummvm freej2me \
                    ppsspp tic80 pcsx-rearmed mupen64plus-next parallel-n64 \
                    yabasanshiro openbor; do

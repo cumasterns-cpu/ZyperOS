@@ -105,7 +105,7 @@ fetch_core snes9x2010        bdd5af86a9f7cc6191a929e2eb70625fc710aa918239f57dfd3
 # own fix for a crash the buildbot core still has, and two more of upstream's
 # fixes (the GBA's FIFO DMA sound, a save state's RTC data).
 #
-fetch_core mgba            abde7a0764f08fa0cc2c7d3d9a29b9d1245a9f3b7df0e7a594b74df642ee53c6
+#fetch_core mgba            abde7a0764f08fa0cc2c7d3d9a29b9d1245a9f3b7df0e7a594b74df642ee53c6
 #
 # Every MBC2 Game Boy cartridge segfaults on the buildbot core - Kirby's Pinball
 # Land, Wave Race, Golf, X, both Final Fantasy Legends. Regression in mgba
