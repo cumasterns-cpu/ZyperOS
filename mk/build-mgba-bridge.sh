@@ -78,12 +78,12 @@ grep -q '^project(mGBA C)$' CMakeLists.txt || { echo "!! CMakeLists edit failed"
 # loads, and dies at dlopen with "undefined symbol: crc32".
 docker run --rm -v "$SRC:/src" mgba-xbuild bash -lc '
 set -e
-HARD="-D_FORTIFY_SOURCE=2 -fstack-protector-strong -O2 -fno-lto"
+HARD="-D_FORTIFY_SOURCE=2 -fstack-protector-strong -O2"
 cmake -S /src -B /src/bl -DBUILD_LIBRETRO=ON -DSKIP_LIBRARY=ON \
   -DCMAKE_SYSTEM_NAME=Linux -DCMAKE_SYSTEM_PROCESSOR=aarch64 \
   -DCMAKE_C_COMPILER=aarch64-linux-gnu-gcc -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_C_FLAGS="$HARD" \
-  -DCMAKE_DISABLE_FIND_PACKAGE_ZLIB=ON -DZLIB_LIBRARIES=zlibstatic -DZLIB_LIBRARY=zlibstatic -DCMAKE_SHARED_LINKER_FLAGS="-Wl,--whole-archive,/src/bl/libz.a,--no-whole-archive" \
+  -DCMAKE_AR=aarch64-linux-gnu-gcc-ar -DCMAKE_RANLIB=aarch64-linux-gnu-gcc-ranlib -DCMAKE_C_FLAGS="$HARD" \
+  -DCMAKE_DISABLE_FIND_PACKAGE_ZLIB=ON -DZLIB_LIBRARIES=zlibstatic \
   -DUSE_FFMPEG=OFF -DUSE_PNG=OFF -DUSE_LIBZIP=OFF -DUSE_SQLITE3=OFF \
   -DUSE_ELF=OFF -DUSE_EPOXY=OFF -DUSE_DISCORD_RPC=OFF -DUSE_LZMA=OFF \
   -DBUILD_QT=OFF -DBUILD_SDL=OFF >/dev/null
