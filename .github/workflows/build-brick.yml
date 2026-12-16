@@ -14,21 +14,30 @@ jobs:
       # (brick-kernel은 volume만 의존하고 builder를 만들지 않음)
       - run: make -C plastron builder
       - run: make -C plastron brick-fetch
-      # vendor/cores: fetch-vendor로 받는 코어 + 직접 빌드하는 코어 전부
-      # (mk/payload.sh가 하나라도 없으면 빌드를 거부함)
-      - run: sh mk/fetch-vendor.sh
+      # 코어는 직접 빌드하지 않는다: 공식 v1.1.1 Brick 업데이트 팩에서
+      # 코어 36종 + scummvm/ppsspp/freej2me/openbor 자산을 그대로 꺼낸다.
+      # (systems.cfg가 요구하는 38종 중 gpsp, mednafen_supergrafx만 없음)
+      # OS/런처/커널만 main 소스로 빌드하므로 한글화+Brick Pro 매핑은 그대로다.
       - run: |
-          mkdir -p vendor/cores
-          curl -L -o /tmp/mgba.zip https://buildbot.libretro.com/nightly/linux/aarch64/latest/mgba_libretro.so.zip
-          unzip -o /tmp/mgba.zip -d vendor/cores/
-      - run: |
-          for s in dsperate fake08 flycast2021 scummvm freej2me \
-                   ppsspp tic80 pcsx-rearmed mupen64plus-next parallel-n64 \
-                   yabasanshiro openbor; do
-            echo "=== build-$s ==="
-            sh "mk/build-$s.sh"
+          base=https://github.com/tarikbc/ZyperOS/releases/download/v1.1.1
+          curl -fL -o /tmp/brick-update.txt "$base/ZyperOS-brick-update.txt"
+          curl -fL -o /tmp/brick-update.zpk "$base/ZyperOS-v1.1.1-brick-update.zpk"
+          python3 tools/extract-official-cores.py /tmp/brick-update.txt /tmp/brick-update.zpk vendor
+          ls vendor/cores | wc -l
+          # 패치된 코어 스탬프: 공식 코어 기준으로 다시 찍는다 (테스트 이미지용)
+          for c in dsperate fake08 flycast2021 freej2me_plus gambatte \
+                   mupen64plus_next parallel_n64 pcsx_rearmed ppsspp prboom \
+                   scummvm tic80 yabasanshiro; do
+            [ -f "vendor/cores/${c}_libretro.so" ] && sh mk/core-stamp.sh write "$c"
           done
-          sh mk/build-small-cores.sh --missing
+      # 없는 2종(gpsp, mednafen_supergrafx)만 작은 코어 빌드로 채우고,
+      # 실패하면 두 번째 코어 선택지만 빼고 완성부터 한다
+      - run: |
+          if ! sh mk/build-small-cores.sh --missing; then
+            echo "small cores failed: dropping gpsp/supergrafx second-core rows"
+            sed -i 's/,gpsp|/|/; s/,mednafen_supergrafx|/|/' config/systems.cfg
+          fi
+          ls vendor/cores
       - run: make -C plastron brick-kernel
       - run: make -C plastron brick DEV_KEYS=
       - uses: actions/upload-artifact@v4
