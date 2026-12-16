@@ -3,12 +3,32 @@ on: workflow_dispatch
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
-      - run: make -C plastron brick-fetch || true
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+      # plastron-builder 이미지를 먼저 만들어야 volume 타깃이 동작함
+      # (brick-kernel은 volume만 의존하고 builder를 만들지 않음)
+      - run: make -C plastron builder
+      - run: make -C plastron brick-fetch
+      # vendor/cores: fetch-vendor로 받는 코어 + 직접 빌드하는 코어 전부
+      # (mk/payload.sh가 하나라도 없으면 빌드를 거부함)
+      - run: sh mk/fetch-vendor.sh
+      - run: |
+          for s in mgba-bridge dsperate fake08 flycast2021 scummvm freej2me \
+                   ppsspp tic80 pcsx-rearmed mupen64plus-next parallel-n64 \
+                   yabasanshiro openbor; do
+            echo "=== build-$s ==="
+            sh "mk/build-$s.sh"
+          done
+          sh mk/build-small-cores.sh --missing
       - run: make -C plastron brick-kernel
       - run: make -C plastron brick DEV_KEYS=
       - uses: actions/upload-artifact@v4
         with:
           name: zyperos-brick
           path: plastron/out/*
+          if-no-files-found: error
