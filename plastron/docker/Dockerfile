@@ -2,7 +2,7 @@
 # a host. Buildroot builds its own cross-compiler and host tools from source,
 # so nothing here ends up on the device. The second group is for building
 # U-Boot directly (scripts/build-bootloader.sh).
-FROM debian@sha256:3783cc01769c7b2b1b83a5c5ad96c815348e28ed7da68e2e3687004faa906251
+FROM mirror.gcr.io/library/debian@sha256:3783cc01769c7b2b1b83a5c5ad96c815348e28ed7da68e2e3687004faa906251
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
         bc bison build-essential ca-certificates cpio file flex git \
