@@ -10,7 +10,7 @@
 # the signatures are still checked.
 #
 #   docker build -f mk/mgba-bridge.Dockerfile -t mgba-xbuild mk
-FROM debian:bullseye-slim@sha256:f313b4bd62667092a59b3a664d7d3ab8b5e65f41675f48e81455a15dc5abe792
+FROM mirror.gcr.io/library/debian:bullseye-slim@sha256:f313b4bd62667092a59b3a664d7d3ab8b5e65f41675f48e81455a15dc5abe792
 
 ARG DEBIAN_SNAPSHOT=20260901T000000Z
 RUN printf '%s\n' \

@@ -8,7 +8,7 @@
 # runs to generate its sources.
 #
 #   docker build --platform linux/arm64 -f mk/cmake-cores.Dockerfile -t zyperos-cmake-cores mk
-FROM debian:bullseye-slim@sha256:f313b4bd62667092a59b3a664d7d3ab8b5e65f41675f48e81455a15dc5abe792
+FROM mirror.gcr.io/library/debian:bullseye-slim@sha256:f313b4bd62667092a59b3a664d7d3ab8b5e65f41675f48e81455a15dc5abe792
 
 ARG DEBIAN_SNAPSHOT=20260901T000000Z
 RUN printf '%s\n' \
