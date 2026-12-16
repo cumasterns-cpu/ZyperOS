@@ -18,7 +18,7 @@ jobs:
       # (mk/payload.sh가 하나라도 없으면 빌드를 거부함)
       - run: sh mk/fetch-vendor.sh
       - run: |
-          for s in mgba-bridge dsperate fake08 flycast2021 scummvm freej2me \
+          for s in dsperate fake08 flycast2021 scummvm freej2me \
                    ppsspp tic80 pcsx-rearmed mupen64plus-next parallel-n64 \
                    yabasanshiro openbor; do
             echo "=== build-$s ==="
