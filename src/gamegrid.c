@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* A shelf as a grid of covers: see gamegrid.h, DESIGN.md 11.47 */
 #include "gamegrid.h"
+#include "keyrepeat.h"   /* repeat_paced: the rows held, their glides */
 
 #include "artbadge_draw.h"
 
@@ -247,6 +248,7 @@ static void place(gg_motion *m, int cursor, int count)
 	m->fx_from = (float)(cursor % cols);
 	m->fy_from = (float)(cursor / cols);
 	m->fw.n = 0;
+	m->every = 0;
 }
 
 void gg_reset(gg_motion *m, int cursor, int count)
@@ -255,9 +257,16 @@ void gg_reset(gg_motion *m, int cursor, int count)
 	place(m, cursor, count);
 }
 
+/* How far into its glides the grid is at `now`, as at the one pace: a move
+ * made on a quicker repeat glides as much quicker (repeat_paced) */
+static uint32_t gg_since(const gg_motion *m, uint32_t from, uint32_t now)
+{
+	return repeat_paced(now - from, m->every);
+}
+
 bool gg_moving(const gg_motion *m, uint32_t now)
 {
-	return m->set && (now - m->moved < DS_MS_MOVE || now - m->ring_moved < DS_MS_QUICK) &&
+	return m->set && (gg_since(m, m->moved, now) < DS_MS_MOVE || gg_since(m, m->ring_moved, now) < DS_MS_QUICK) &&
 	       (m->top_from != m->top_to || m->fx_from != (float)(m->cursor % (m->cols ? m->cols : 1)) ||
 	        m->fy_from != (float)(m->cursor / (m->cols ? m->cols : 1)));
 }
@@ -273,17 +282,17 @@ static float eased(float from, float to, uint32_t since, int ms)
  * from where they are now. A jump of more than a row - a page, round an
  * end - shows the place it lands at and a short glide into it, as the row's
  * jumps do, so no row races past. */
-static void follow(gg_motion *m, int cursor, int count, uint32_t now)
+static void follow(gg_motion *m, int cursor, int count, unsigned every, uint32_t now)
 {
 	int cols = gg_cols(m);
 
 	if (!m->set || m->count != count || m->cols != cols) { place(m, cursor, count); return; }
 	if (m->cursor == cursor) return;
-	m->top_from = eased(m->top_from, m->top_to, now - m->moved, DS_MS_MOVE);
-	m->fx_from = eased(m->fx_from, (float)(m->cursor % cols), now - m->ring_moved, DS_MS_QUICK);
-	m->fy_from = eased(m->fy_from, (float)(m->cursor / cols), now - m->ring_moved, DS_MS_QUICK);
+	m->top_from = eased(m->top_from, m->top_to, gg_since(m, m->moved, now), DS_MS_MOVE);
+	m->fx_from = eased(m->fx_from, (float)(m->cursor % cols), gg_since(m, m->ring_moved, now), DS_MS_QUICK);
+	m->fy_from = eased(m->fy_from, (float)(m->cursor / cols), gg_since(m, m->ring_moved, now), DS_MS_QUICK);
 	m->top_to = (float)window_top(cursor, count, cols, gg_rows(m), (int)lroundf(m->top_to));
-	ds_focus_weights_move(&m->fw, m->cursor, now - m->ring_moved);
+	ds_focus_weights_move(&m->fw, m->cursor, gg_since(m, m->ring_moved, now));
 	if (abs(cursor / cols - m->cursor / cols) > 1) {
 		int dir = cursor > m->cursor ? 1 : -1;
 
@@ -293,6 +302,7 @@ static void follow(gg_motion *m, int cursor, int count, uint32_t now)
 	}
 	m->cursor = cursor;
 	m->moved = m->ring_moved = now;
+	m->every = every;
 }
 
 /* The shape, from the covers in hand, until it settles */
@@ -1077,12 +1087,12 @@ uint32_t gg_draw(gg_motion *m, SDL_Renderer *r, const gg_info *in,
 	}
 	measure(m, in, ctx, now);
 	if (!m->settled) wait = 0;
-	follow(m, in->cursor, in->count, now);
+	follow(m, in->cursor, in->count, in->every, now);
 	g = geom_of(m);
 	if (gg_moving(m, now)) wait = 0;
-	top = eased(m->top_from, m->top_to, now - m->moved, DS_MS_MOVE);
-	fx = eased(m->fx_from, (float)(in->cursor % g.cols), now - m->ring_moved, DS_MS_QUICK);
-	fy = eased(m->fy_from, (float)(in->cursor / g.cols), now - m->ring_moved, DS_MS_QUICK);
+	top = eased(m->top_from, m->top_to, gg_since(m, m->moved, now), DS_MS_MOVE);
+	fx = eased(m->fx_from, (float)(in->cursor % g.cols), gg_since(m, m->ring_moved, now), DS_MS_QUICK);
+	fy = eased(m->fy_from, (float)(in->cursor / g.cols), gg_since(m, m->ring_moved, now), DS_MS_QUICK);
 	games = in->count && in->folder_of ? in->folder_of(ctx, in->cursor) : 0;
 
 	/* The grid, in a window it scrolls through, room round it for
@@ -1109,7 +1119,7 @@ uint32_t gg_draw(gg_motion *m, SDL_Renderer *r, const gg_info *in,
 	for (int pass = 0; pass < 2; pass++)
 	for (int i = first < 0 ? 0 : first; i < first + (g.rows + 1) * g.cols && i < in->count; i++) {
 		SDL_FRect c = cell_rect(&g, (float)(i % g.cols), (float)(i / g.cols), top), gc;
-		const float wt = ds_focus_weight(&m->fw, i, in->cursor, now - m->ring_moved);
+		const float wt = ds_focus_weight(&m->fw, i, in->cursor, gg_since(m, m->ring_moved, now));
 		int w = 0, h = 0;
 		float cb = 1;
 		bool folder;

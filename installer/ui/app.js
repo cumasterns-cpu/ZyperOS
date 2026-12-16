@@ -2120,6 +2120,7 @@ function demo() {
 		{"id": "v3pa", "name": "R36S-V12 Variant 3 · Panel A", "group": "clone", "panel": null, "clone": "v3pa", "tested": true},
 		{"id": "g80p8", "name": "G80C-MB or G80CA-MB · Panel 8", "group": "clone", "panel": null, "clone": "g80p8", "tested": true},
 		{"id": "g80p9", "name": "G80C-MB or G80CA-MB · Panel 9", "group": "clone", "panel": null, "clone": "g80p9"},
+		{"id": "eep1", "name": "R36S-V12 EE clone · Panel 1", "group": "clone", "panel": null, "clone": "eep1"},
 		{"id": "k36p1", "name": "K36 · Panel 1", "group": "clone", "panel": null, "clone": "k36p1"},
 		{"id": "k36p4", "name": "K36 · Panel 4", "group": "clone", "panel": null, "clone": "k36p4"},
 		{"id": "ultrav1", "name": "R36 Ultra · V1", "group": "clone", "panel": null, "clone": "ultrav1"},

@@ -454,7 +454,8 @@ and every list goes round: Down on the last row goes to the first, and a long
 list carries on past its end, while a held button stops at the end.
 
 **Search Games and Random Game.** **MENU > Search Games** finds any game by a
-few letters of its name, on any system. **Random Game** picks one and starts
+few letters of its name, on any system, and lists every game it finds, the
+best first. **Random Game** picks one and starts
 it, from every system in MENU or from one shelf in that system's menu.
 
 **MENU > Controls** lists the buttons on six pages, each drawn as your
@@ -1967,6 +1968,8 @@ When a port runs, ZyperOS steps aside to give it the memory, puts its own PortMa
 
 If PortMaster closes with an error, ZyperOS says so when it comes back, with the line of PortMaster's log that tells what went wrong, and offers **Reinstall**. **Reinstall PortMaster** is also on PortMaster's details (**X** on its entry). It puts a fresh copy of PortMaster's latest stable release on the card: your ports, their saves, the runtimes and the themes you downloaded stay, and PortMaster's own settings start over. Before each start, ZyperOS also removes a PortMaster list or settings file that a cut-off write left half-written, so PortMaster makes it again instead of closing as it starts.
 
+**OpenGL.** A port draws with OpenGL ES or with desktop OpenGL, whichever it was made for. From 1.1.2, on the GKD Pixel 2, the R36S (and the handhelds on its card) and the BatleXP G350, a port that asks for desktop OpenGL gets it from the handheld's GPU, as on other systems for these handhelds; before, it got OpenGL ES in its place, and a port that draws with desktop OpenGL could not start. The TrimUI Brick, the TrimUI Smart Pro and the TrimUI Smart Pro S have their GPU maker's closed driver, which has OpenGL ES alone: there, a port that needs desktop OpenGL starts only when it brings its own (many PortMaster ports bring gl4es, which draws desktop OpenGL with OpenGL ES).
+
 A port that does not start usually says why in its own log, `log.txt` in its folder under **ROMs > Ports**: a library, a runtime or a screen size it lacks. [Download logs](#sending-the-logs) carries it for the ten ports that ran last, with PortMaster's own log, so you can send it without taking the card out.
 
 <img align="right" width="320" src="../res/readme/ports-controls.png" alt="Controls over a port: the d-pad, A, B, X, L1/R1 and START+SELECT as its README says them">
@@ -2984,7 +2987,7 @@ Battery saves are `.srm` files in `Saves/`, named after the game. Save states, t
 
 ### Sending the logs
 
-Open **MENU > Wi-Fi File Transfer** (**USB File Transfer** over the USB cable), open its address in a browser, and click **Download logs** under the folders (behind the ⋯ on a phone). You get one `.tar.gz` file holding the last ten boots' logs, on the Pixel 2 the USB port's last 50 plugs (`usb.log`: what was plugged in, what the handheld asked and did, and how long it stayed) and the Wi-Fi adapter's joins and drops, each drop with the reason the network or the adapter gave and the last signal seen (`wifi.log`), on a handheld that runs ports the logs of the ten ports that ran last and PortMaster's own (`ports/<port>/log.txt`: what each printed the last time it started, such as a library or runtime it could not find, the last 256 KB of a long one, with the time it was written), and a short summary of the device, ready to send to whoever is helping you. Wi-Fi network, headset and account names are masked in it, and the logs on the card are left as they are. The logs themselves are on the card, in `.userdata/brick/logs/` on the Brick and `.userdata/pixel2/logs/` on the Pixel 2.
+Open **MENU > Wi-Fi File Transfer** (**USB File Transfer** over the USB cable), open its address in a browser, and click **Download logs** under the folders (behind the ⋯ on a phone). You get one `.tar.gz` file holding the last ten boots' logs, on the Pixel 2 the USB port's last 50 plugs (`usb.log`: what was plugged in, what the handheld asked and did, and how long it stayed) and the Wi-Fi adapter's joins and drops, each drop with the reason the network or the adapter gave and the last signal seen (`wifi.log`), on a handheld that runs ports the logs of the ten ports that ran last and PortMaster's own (`ports/<port>/log.txt`: what each printed the last time it started, such as a library or runtime it could not find, the last 256 KB of a long one, with the time it was written), Sync's own log when Sync has run (`syncthing.log`: why it stopped, if it did, its last 256 KB), and a short summary of the device, ready to send to whoever is helping you. Wi-Fi network, headset, account and Sync device names are masked in it, and so are Sync's device IDs and network addresses, and the logs on the card are left as they are. The logs themselves are on the card, in `.userdata/brick/logs/` on the Brick and `.userdata/pixel2/logs/` on the Pixel 2.
 
 ### A start that takes too long, or a restart
 

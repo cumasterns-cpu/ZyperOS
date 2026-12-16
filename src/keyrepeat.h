@@ -19,9 +19,9 @@
 /* A hold that goes further the longer it lasts: a step on the repeats
  * before REPEAT_FAR_MS held, a longer one up to REPEAT_FARTHER_MS, and a
  * longer again after. The clock stays the one above; each repeat covers
- * more. MP4's seek (src/seekstep.h: ten seconds, a minute, five minutes,
- * each kept under a share of the track a second) and
- * MENU > Storage's list (home_held_step: twice, then four times as far). */
+ * more. MP4's seek alone (src/seekstep.h: ten seconds, a minute, five
+ * minutes, each kept under a share of the track a second), which is no
+ * list: a list goes faster on the clock below, a row at a time. */
 #define REPEAT_FAR_MS     1000
 #define REPEAT_FARTHER_MS 3000
 
@@ -38,9 +38,12 @@ static inline int repeat_stage(unsigned held_ms)
  * and 30 rows a second, still a list seen moving. Let go, and the next hold
  * starts at REPEAT_RATE_MS again.
  *
- * in_repeat's clock for Up and Down (src/platform.c), so every list has it.
- * The game lists keep the one pace above (in_repeat_even): the home, the
- * shelf and Storage's list have their own way to go further on a hold. */
+ * in_repeat's clock for Up and Down (src/platform.c), so every list has it,
+ * the game lists too: a shelf's List and the rows of its Grid, the home's
+ * Grid, Storage's list. What is not a list keeps the one pace above
+ * (in_repeat_even): a jump along a row (Up and Down on the home's
+ * Spotlight and Gallery and on the cover row, a group or a letter at a
+ * time), the keyboard's grid, a model's tilt. */
 #define REPEAT_FASTER_MS       1000
 #define REPEAT_FASTER_RATE_MS  50
 #define REPEAT_FASTEST_MS      2000
@@ -80,6 +83,21 @@ static inline int repeat_take(unsigned now, unsigned down_since, unsigned *last,
 static inline unsigned repeat_glide(unsigned ms, unsigned every_ms)
 {
 	return every_ms && every_ms < REPEAT_RATE_MS ? ms * every_ms / REPEAT_RATE_MS : ms;
+}
+
+/* The same rule for a glide timed from its start: `since` ms into a glide
+ * begun on a repeat that came every `every_ms` is as far along as this many
+ * ms of it at REPEAT_RATE_MS, so every glide of a motion (the window's in
+ * **move**, the focus's in **quick**, the tiles' weights) is made shorter by
+ * one number kept with it: what repeat_glide(ms, every_ms) is to `ms`. 0, a
+ * press: `since`. */
+static inline unsigned repeat_paced(unsigned since, unsigned every_ms)
+{
+	unsigned long long t;
+
+	if (!every_ms || every_ms >= REPEAT_RATE_MS) return since;
+	t = (unsigned long long)since * REPEAT_RATE_MS / every_ms;
+	return t > 0xffffffffull ? 0xffffffffu : (unsigned)t;
 }
 
 #endif

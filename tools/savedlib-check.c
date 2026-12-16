@@ -262,34 +262,103 @@ static void refusals(void)
 	free(text);
 	write_text("hello\n");
 	CHECK(!savedlib_load(saved, "v1", &s));
-	write_text("ZyperOS saved library 2\tv1\nshelf\t2\t0\tnes\tNES\ngame\ta.nes\ta\t0\n");
+	write_text("ZyperOS saved library 3\tv1\nshelf\t2\t0\tnes\tNES\ngame\ta.nes\ta\t0\t-1\n");
 	CHECK(!savedlib_load(saved, "v1", &s));     /* a game short */
-	write_text("ZyperOS saved library 2\tv1\nshelf\t1\t0\tnes\tNES\ngame\ta\\q.nes\ta\t0\n");
+	write_text("ZyperOS saved library 3\tv1\nshelf\t1\t0\tnes\tNES\ngame\ta\\q.nes\ta\t0\t-1\n");
 	CHECK(!savedlib_load(saved, "v1", &s));     /* no such escape */
-	write_text("ZyperOS saved library 2\tv1\nshelf\t1\t0\tnes\tNES\ngame\ta.nes\ta\t0\textra\n");
+	write_text("ZyperOS saved library 3\tv1\nshelf\t1\t0\tnes\tNES\ngame\ta.nes\ta\t0\t-1\textra\n");
 	CHECK(!savedlib_load(saved, "v1", &s));     /* a field too many */
-	write_text("ZyperOS saved library 2\tv1\nshelf\t-1\t0\tnes\tNES\n");
+	write_text("ZyperOS saved library 3\tv1\nshelf\t-1\t0\tnes\tNES\n");
 	CHECK(!savedlib_load(saved, "v1", &s));
 	/* Version 1 (1.0.4), with no folders on a shelf, is no saved library */
 	write_text("ZyperOS saved library 1\tv1\nshelf\t1\t0\tnes\tNES\ngame\ta.nes\ta\n");
 	CHECK(!savedlib_load(saved, "v1", &s));
 	/* A game's folder ends at a slash of its path, and inside it */
-	write_text("ZyperOS saved library 2\tv1\nshelf\t1\t0\tnes\tNES\ngame\tHacks/a.nes\ta\t3\n");
+	write_text("ZyperOS saved library 3\tv1\nshelf\t1\t0\tnes\tNES\ngame\tHacks/a.nes\ta\t3\t-1\n");
 	CHECK(!savedlib_load(saved, "v1", &s));
-	write_text("ZyperOS saved library 2\tv1\nshelf\t1\t0\tnes\tNES\ngame\tHacks/a.nes\ta\t11\n");
+	write_text("ZyperOS saved library 3\tv1\nshelf\t1\t0\tnes\tNES\ngame\tHacks/a.nes\ta\t11\t-1\n");
 	CHECK(!savedlib_load(saved, "v1", &s));
-	write_text("ZyperOS saved library 2\tv1\nshelf\t1\t0\tnes\tNES\ngame\tHacks/a.nes\ta\n");
+	write_text("ZyperOS saved library 3\tv1\nshelf\t1\t0\tnes\tNES\ngame\tHacks/a.nes\ta\n");
 	CHECK(!savedlib_load(saved, "v1", &s));     /* no folder field */
+	/* Version 2 (1.0.5 to 1.1.1), with no added time, is none either: its
+	 * game lines end at the folder */
 	write_text("ZyperOS saved library 2\tv1\nshelf\t1\t0\tnes\tNES\ngame\tHacks/a.nes\ta\t5\n");
+	CHECK(!savedlib_load(saved, "v1", &s));
+	write_text("ZyperOS saved library 3\tv1\nshelf\t1\t0\tnes\tNES\ngame\tHacks/a.nes\ta\t5\n");
+	CHECK(!savedlib_load(saved, "v1", &s));     /* no added field */
+	write_text("ZyperOS saved library 3\tv1\nshelf\t1\t0\tnes\tNES\ngame\ta.nes\ta\t0\t-2\n");
+	CHECK(!savedlib_load(saved, "v1", &s));     /* no such time */
+	write_text("ZyperOS saved library 3\tv1\nshelf\t1\t0\tnes\tNES\ngame\ta.nes\ta\t0\tsoon\n");
+	CHECK(!savedlib_load(saved, "v1", &s));
+	write_text("ZyperOS saved library 3\tv1\nshelf\t1\t0\tnes\tNES\ngame\tHacks/a.nes\ta\t5\t-1\n");
 	CHECK(savedlib_load(saved, "v1", &s) && s.count == 1 && s.shelves[0].list.count == 1 &&
-	      s.shelves[0].list.items[0].dir == 5);
+	      s.shelves[0].list.items[0].dir == 5 && s.shelves[0].list.items[0].added == LIB_ADDED_UNKNOWN);
 	savedlib_free(&s);
-	write_text("ZyperOS saved library 2\tv1\nshelf\t1\t0\tnes\tNES\ngame\ta.nes\ta\t0\n");
-	CHECK(savedlib_load(saved, "v1", &s) && s.count == 1 && s.shelves[0].list.count == 1);
+	write_text("ZyperOS saved library 3\tv1\nshelf\t1\t0\tnes\tNES\ngame\ta.nes\ta\t0\t1765700000\n");
+	CHECK(savedlib_load(saved, "v1", &s) && s.count == 1 && s.shelves[0].list.count == 1 &&
+	      s.shelves[0].list.items[0].added == 1765700000L);
 	savedlib_free(&s);
 	unlink(saved);
 	CHECK(!savedlib_load(saved, "v1", &s));     /* none */
 	lib_free(&one);
+}
+
+/* Recently Added's times: kept in the file, so a start reads none off the
+ * card (src/savedlib.h), and carried onto a listing read again */
+static void added_times(void)
+{
+	game_entry g[4];
+	game_list l = { .items = g, .count = 4, .scanned = true };
+	savedlib_row row = { "NES", "nes", &l };
+	saved_lib s;
+	game_list again = { 0 };
+
+	printf("each game's added time, kept and carried over:\n");
+	memset(g, 0, sizeof g);
+	snprintf(g[0].file, sizeof g[0].file, "a.nes"); g[0].added = 1765700000L;
+	snprintf(g[1].file, sizeof g[1].file, "b.nes"); g[1].added = LIB_ADDED_UNKNOWN;
+	snprintf(g[2].file, sizeof g[2].file, "c.nes"); g[2].added = 0;
+	snprintf(g[3].file, sizeof g[3].file, "d.nes"); g[3].added = 1765600000L; g[3].card = 1;
+	for (int i = 0; i < 4; i++) snprintf(g[i].name, sizeof g[i].name, "%c", 'a' + i);
+	CHECK(savedlib_write(saved, "v1", &row, 1));
+	CHECK(savedlib_load(saved, "v1", &s) && s.count == 1 && s.shelves[0].list.count == 3);
+	if (s.count == 1 && s.shelves[0].list.count == 3) {
+		const game_entry *t = s.shelves[0].list.items;
+
+		CHECK(t[0].added == 1765700000L);              /* known */
+		CHECK(t[1].added == LIB_ADDED_UNKNOWN);        /* not read yet */
+		CHECK(t[2].added == 0);                        /* read: no file */
+	}
+	/* A listing read off the card again: no times, one game more, one gone,
+	 * in another order; the file's times onto the games it has, by file */
+	again.items = calloc(4, sizeof *again.items);
+	again.count = 4;
+	CHECK(again.items != NULL);
+	if (again.items) {
+		const char *files[] = { "c.nes", "new.nes", "a.nes", "b.nes" };
+
+		for (int i = 0; i < 4; i++) {
+			snprintf(again.items[i].file, sizeof again.items[i].file, "%s", files[i]);
+			again.items[i].added = LIB_ADDED_UNKNOWN;
+		}
+		CHECK(savedlib_fill_added(&s, "NES", "nes", &again) == 2);
+		CHECK(again.items[0].added == 0 && again.items[2].added == 1765700000L);
+		CHECK(again.items[1].added == LIB_ADDED_UNKNOWN);   /* new: lib_added's */
+		CHECK(again.items[3].added == LIB_ADDED_UNKNOWN);   /* the file had none */
+		/* Another shelf's, another extensions', or a known time: untouched */
+		again.items[0].added = 42;
+		CHECK(savedlib_fill_added(&s, "NES", "nes,zip", &again) == 0);
+		CHECK(savedlib_fill_added(&s, "SNES", "nes", &again) == 0);
+		CHECK(savedlib_fill_added(&s, "NES", "nes", &again) == 0 && again.items[0].added == 42);
+		/* A second card's game is the file's none */
+		again.items[2].added = LIB_ADDED_UNKNOWN;
+		again.items[2].card = 1;
+		CHECK(savedlib_fill_added(&s, "NES", "nes", &again) == 0 &&
+		      again.items[2].added == LIB_ADDED_UNKNOWN);
+	}
+	lib_free(&again);
+	savedlib_free(&s);
+	unlink(saved);
 }
 
 static int rm_one(const char *path, const struct stat *st, int flag, struct FTW *ftw)
@@ -313,6 +382,7 @@ int main(void)
 	round_trip();
 	digests();
 	refusals();
+	added_times();
 
 	db_shutdown();
 	nftw(root, rm_one, 16, FTW_DEPTH | FTW_PHYS);   /* this test's own mkdtemp */

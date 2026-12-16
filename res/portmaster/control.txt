@@ -16,9 +16,34 @@
 # The paths are the stock ones. plastron links /roms to /mnt/SDCARD/Roms, and
 # the card is exFAT, which matches names without regard to case, so the
 # /roms/ports every port names is the shelf's Roms/Ports.
+#
+# PortMaster and the runtimes every port runs on (libs/*.squashfs) are on the
+# system card, whichever card the port is on.
+controlfolder="/roms/ports/PortMaster"
 
+# $directory is where a port's script finds its own folder, beside it:
+# GAMEDIR="/$directory/ports/<its folder>". A port on the system card is in
+# Roms/Ports, /roms/ports. A port on the second card, which cardslot mounts
+# at /mnt/SDCARD2, is in the Ports folder of that card's games root
+# (roms/ports, ROMS/Ports, or ports at the card's top: src/card2lib.h), so
+# $directory is that root, taken from the script's own path: the way
+# PortMaster's own control.txt does it for a system that keeps ports on
+# either of two cards with PortMaster on one (PortMaster-GUI's
+# PortMaster/muos/control.txt, which takes the card from the script's path).
+# A port's script sits at the top of its card's Ports folder (the shelf
+# lists no deeper), so the root is the folder above the script's. On an
+# exFAT or FAT card, "ports" is that folder in any case, as on the system
+# card.
 directory="roms"
-controlfolder="/$directory/ports/PortMaster"
+pm_script=$(realpath "$0" 2> /dev/null)
+case $pm_script in
+/mnt/SDCARD2/*/*)
+  pm_script=${pm_script%/*}
+  directory=${pm_script%/*}
+  directory=${directory#/}
+  ;;
+esac
+unset pm_script
 
 # Everything runs as root here, so no sudo, and gptokeyb is told to kill its
 # program by number (-1) rather than through sudo.

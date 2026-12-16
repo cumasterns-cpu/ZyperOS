@@ -85,7 +85,9 @@ typedef struct {
 } card2_listing;
 
 /* Read the second card's games root `root` (card2_games_root) for every
- * system of `s` but the Ports shelf and MP4's, which stay on the system card.
+ * system of `s` but MP4's, which stays on the system card. Its Ports folder's
+ * scripts are ports like the system card's, but PortMaster's own: PortMaster
+ * and its runtimes are the system card's (res/portmaster/control.txt).
  * `s` is systems.cfg with each system's folder the one its shelf reads on
  * the system card (shelf_folders_apply); `sys_roms` is the system card's
  * games root (P_ROMS), where a game the second card has too is looked for.

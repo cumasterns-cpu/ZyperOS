@@ -9,8 +9,11 @@
  *   - Where its games are: roms/ or Roms/ in any case, else its top
  *     (card2_games_root), and each system's folder there by the shelves'
  *     rule (src/folderpick.h): ZyperOS's folder while it has games, else the
- *     EmulationStation folder with the most; Ports and MP4's left on the
- *     system card; a system with games on the second card alone listed.
+ *     EmulationStation folder with the most; MP4's left on the system
+ *     card; its ports on the Ports shelf, PortMaster's own script left out
+ *     (PortMaster is the system card's); a system with games on the second
+ *     card alone listed; an R36H's card with ROMS/ in capitals and
+ *     ZyperOS's own names (Game Boy Advance, J2ME, Neo Geo, PSP, Ports).
  *   - The same game on both cards (the same system, the same launch path
  *     under each card's folder, in any case): kept apart, with the size of
  *     the second card's copy, for Storage (card2_listing_both_each), and
@@ -152,7 +155,7 @@ static void where(systems_cfg *s)
 {
 	char root[512], shown[64];
 	card2_listing l;
-	card2_shelf *gba, *gbc;
+	card2_shelf *gba, *gbc, *prt;
 	both_seen both = { 0 };
 
 	printf("where a second card's games are, and each system's folder there:\n");
@@ -165,6 +168,9 @@ static void where(systems_cfg *s)
 	put("rocknix/roms/gba/.media/Lumen Drift (USA).png", 4);
 	put("rocknix/roms/gbc/Tidepool (USA).gbc", 4);
 	put("rocknix/roms/ports/Stardew.sh", 4);
+	put("rocknix/roms/ports/stardew/Stardew.dll", 4);
+	put("rocknix/roms/ports/PortMaster.sh", 4);
+	put("rocknix/roms/ports/PortMaster/control.txt", 4);
 	CHECK(card2_games_root(at("rocknix"), root, sizeof root) && !strcmp(root, at("rocknix/roms")),
 	      "roms/ is the games root");
 	card2_root_shown(root, at("rocknix"), shown, sizeof shown);
@@ -180,8 +186,12 @@ static void where(systems_cfg *s)
 	CHECK(gba && gba->both.count == 1 && !strcmp(gba->both.items[0].file, "Goodboy Galaxy (World).gba"),
 	      "the game the system card has too kept apart");
 	CHECK(gbc && gbc->list.count == 1, "a system with games on the second card alone is listed");
-	CHECK(!card2_listing_find(&l, "PRT"), "Ports stay on the system card");
-	CHECK(l.games == 3 && l.both == 1 && card2_listing_both_count(&l) == 1, "3 games to join, 1 on both");
+	prt = card2_listing_find(&l, "PRT");
+	CHECK(prt && !strcmp(prt->folder, "ports") && prt->list.count == 1 && listed(&prt->list, "Stardew.sh") &&
+	      prt->list.items[0].card == 1, "its port on the Ports shelf, from roms/ports");
+	CHECK(prt && !listed(&prt->list, "PortMaster.sh") && !prt->both.count,
+	      "PortMaster's own script left out: PortMaster is the system card's");
+	CHECK(l.games == 4 && l.both == 1 && card2_listing_both_count(&l) == 1, "4 games to join, 1 on both");
 	card2_listing_both_each(&l, both_fn, &both);
 	CHECK(both.n == 1 && !strcmp(both.tag, "GBA") && !strcmp(both.folder, "gba") && both.bytes == 10,
 	      "Games on Both Cards: the second card's copy, its folder and its size");
@@ -213,6 +223,43 @@ static void where(systems_cfg *s)
 	gba = card2_listing_find(&l, "GBA");
 	CHECK(gba && !strcmp(gba->folder, "gbah") && gba->list.count == 2,
 	      "of two EmulationStation folders, the one with the most games");
+	card2_listing_free(&l);
+
+	/* An R36H's card: ROMS/ in capitals, ZyperOS's own names, its ports'
+	 * scripts beside their folders and PortMaster's, as another system
+	 * left them */
+	put("r36h/ROMS/Game Boy Advance/Comet Run (USA).gba", 4);
+	put("r36h/ROMS/J2ME/Snake Classic.jar", 4);
+	put("r36h/ROMS/Neo Geo/blazstar.zip", 4);
+	put("r36h/ROMS/PSP/Tide Racer (USA).iso", 4);
+	put("r36h/ROMS/Ports/Odd Keys.sh", 4);
+	put("r36h/ROMS/Ports/oddkeys/oddkeys.gptk", 4);
+	put("r36h/ROMS/Ports/oddkeys/port.json", 4);
+	put("r36h/ROMS/Ports/PortMaster.sh", 4);
+	put("r36h/ROMS/Ports/PortMaster/control.txt", 4);
+	CHECK(card2_games_root(at("r36h"), root, sizeof root) && !strcmp(root, at("r36h/ROMS")),
+	      "ROMS/ in capitals is the games root");
+	card2_listing_read(s, at("sys/Roms"), root, &l);
+	{
+		static const char *const TAGS[][3] = {
+			{ "GBA", "Game Boy Advance", "Comet Run (USA).gba" }, { "J2ME", "J2ME", "Snake Classic.jar" },
+			{ "NEOGEO", "Neo Geo", "blazstar.zip" }, { "PSP", "PSP", "Tide Racer (USA).iso" },
+			{ "PRT", "Ports", "Odd Keys.sh" },
+		};
+
+		for (size_t k = 0; k < sizeof TAGS / sizeof TAGS[0]; k++) {
+			card2_shelf *sh = card2_listing_find(&l, TAGS[k][0]);
+			char what[160];
+
+			snprintf(what, sizeof what, "%s reads ROMS/%s: %s", TAGS[k][0], TAGS[k][1], TAGS[k][2]);
+			CHECK(sh && !strcmp(sh->folder, TAGS[k][1]) && sh->list.count == 1 && listed(&sh->list, TAGS[k][2]),
+			      what);
+		}
+	}
+	prt = card2_listing_find(&l, "PRT");
+	CHECK(prt && !listed(&prt->list, "PortMaster.sh") && !listed(&prt->list, "oddkeys"),
+	      "its Ports shelf: the port alone, not PortMaster's script and no folder");
+	CHECK(l.games == 5, "5 games to join");
 	card2_listing_free(&l);
 }
 
@@ -279,7 +326,7 @@ static void join(systems_cfg *s)
 	/* The system card's copy of the game on both deleted: the second
 	 * card's joins in its place */
 	CHECK(card2_unhide(&l, "GBA", "goodboy galaxy (world).gba") && gba->both.count == 0 &&
-	      gba->list.count == 3 && listed(&gba->list, "Goodboy Galaxy (World).gba") && l.games == 4,
+	      gba->list.count == 3 && listed(&gba->list, "Goodboy Galaxy (World).gba") && l.games == 5,
 	      "the system card's copy deleted: the second card's joins in its place");
 	CHECK(!card2_unhide(&l, "GBA", "Anguna (World).gba"), "a game only the system card has: nothing to join");
 	/* The same launch path in other capitals is the same game (an exFAT
@@ -459,6 +506,26 @@ static void put_text(const char *rel, const char *text)
 	}
 }
 
+/* Delete Game's plan of a port on the ext4 card made in a child, given two
+ * seconds: false when it waited (on a FIFO under a port's port.json) or
+ * was refused */
+static bool port_plan_made(const char *file, const char *name)
+{
+	pid_t pid = fork();
+	int status;
+
+	if (pid == 0) {
+		gd_plan *plan = malloc(sizeof *plan);
+		gd_card card = { at("ext4/roms"), at("hold/Saves"), at("hold/shared/.zyperos"), NULL, false };
+		gd_game g = { "Ports", "PRT", "port", "sh", file, name, 0 };
+
+		alarm(2);
+		_exit(plan && gd_plan_make(&card, &g, NULL, 0, plan) ? 0 : 3);
+	}
+	if (pid < 0 || waitpid(pid, &status, 0) != pid) return false;
+	return WIFEXITED(status) && WEXITSTATUS(status) == 0;
+}
+
 /* An ext4 card from another system, its links pointing at a made-up system
  * card ("hold") */
 static void links(systems_cfg *s)
@@ -482,12 +549,15 @@ static void links(systems_cfg *s)
 	put_text("ext4/roms/PlayStation/Good (World).cue", "FILE \"Good (World).bin\" BINARY\n");
 	put_text("ext4/roms/PlayStation/Disc (World).cue", "FILE \"Disc (World).bin\" BINARY\n");
 	put("pick.png", 8);
+	put("ext4/roms/Ports/stuck/stuck.dll", 8);
+	put_text("ext4/roms/Ports/Stuck Port.sh", "GAMEDIR=\"/$directory/ports/stuck\"\n");
 	CHECK(symlink(at("hold/Roms/Game Boy Advance"), at("ext4/roms/Game Boy Advance")) == 0 &&
 	      symlink(at("hold/Roms/Game Boy/Real (World).gb"), at("ext4/roms/Game Boy/Link (World).gb")) == 0 &&
 	      symlink(at("hold/Roms/Game Boy Color/.media"), at("ext4/roms/Game Boy Color/.media")) == 0 &&
 	      mkfifo(at("ext4/roms/Game Boy/Fifo (World).gb"), 0644) == 0 &&
 	      mkfifo(at("ext4/roms/PlayStation/Disc (World).bin"), 0644) == 0 &&
-	      mkfifo(at("ext4/roms/PlayStation/Stuck (World).cue"), 0644) == 0,
+	      mkfifo(at("ext4/roms/PlayStation/Stuck (World).cue"), 0644) == 0 &&
+	      mkfifo(at("ext4/roms/Ports/stuck/port.json"), 0644) == 0,
 	      "the made-up card's links and FIFOs");
 	card2io_mount(at("ext4"));
 
@@ -540,6 +610,8 @@ static void links(systems_cfg *s)
 	      "a start of a plain sheet with its plain track: on");
 	CHECK(sheet_reads(at("ext4/roms/PlayStation"), "Stuck (World).cue"),
 	      "a sheet that is a FIFO is never waited on");
+	CHECK(port_plan_made("Stuck Port.sh", "Stuck Port"),
+	      "Delete Game of a port whose port.json is a FIFO: never waited on, its folder by its GAMEDIR");
 	card2io_mount(NULL);
 }
 

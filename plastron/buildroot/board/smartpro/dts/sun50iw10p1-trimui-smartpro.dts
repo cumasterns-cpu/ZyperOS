@@ -13,7 +13,8 @@
  * (ZyperOS's sppad).
  * Their 5 V is PD11 (gpio 107), which the start script drives high, as
  * TrimUI's does: so the LED controller here, as in TrimUI's tree, has no
- * led_power_gpio, which the Brick's gives it for its LEDs.
+ * led_power_gpio, which the Brick's gives it for its LEDs. Its LED 0, the
+ * light at the bottom centre, is active low (led_active_low).
  * Written by plastron's scripts/make-smartpro-dts.py from the Brick's.
  *
  * What follows is the Brick's note on how its tree was made.
@@ -3195,6 +3196,11 @@
 			 * the pads', which the start script holds high
 			 */
 			led_max_level = <0x3c>;
+			/*
+			 * LED 0, the light at the bottom centre, is active low: each
+			 * channel lights 255 less than its number (kernel patch 0064)
+			 */
+			led_active_low = <0x00>;
 			status = "okay";
 			phandle = <0x187>;
 		};

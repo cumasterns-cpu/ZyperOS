@@ -11,7 +11,10 @@
 # (ZyperOS's Discord, 2026-11-30): LED 0 is the light at the bottom centre
 # (three dots), LEDs 1-11 the ring round the left stick, 12-22 the ring round
 # the right one. TrimUI's firmware and NextUI name the same three places
-# (the logo, the left and right sticks). So the four lights the gauge draws,
+# (the logo, the left and right sticks). LED 0 is active low, each channel
+# lit 255 less than its number: the kernel sends it so (its device tree's
+# led_active_low, kernel patch 0064), and a frame here is the light on
+# every LED, the centre one too. So the four lights the gauge draws,
 # bottom to top, are the centre light, then each ring in three runs, both
 # rings together, in their order on the chain. Where in its ring each run
 # sits is not known yet: a tester's photo of L2+R2 at a known level says,

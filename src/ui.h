@@ -232,6 +232,9 @@ unsigned ui_pingpong_reach(int over);
  * The rule itself is src/linebreak.c's lb_fit, which has no SDL, so the
  * balanced break below cuts a word too wide for its box the same way and
  * tools/linebreak-check.c holds both. */
+/* Remembered (a fit of the same text, font and width is not measured
+ * again) for a `dst` of LB_LINE bytes or fewer; a larger one is measured
+ * with the font every time. */
 void ui_fit_text(TTF_Font *f, const char *src, char *dst, size_t dstn,
                  int maxw);
 

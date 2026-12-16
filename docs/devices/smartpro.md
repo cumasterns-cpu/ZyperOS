@@ -53,8 +53,10 @@ more updates this list.
   Nothing), Nothing as it ships, as ZyperOS read nothing there before.
 - Rumble (PH3, GPIO 227, the Brick's motor path), the side lights and L2+R2's
   battery level on its 23 LEDs (`board/smartpro/rootfs-overlay/etc/default/gauge`:
-  LED 0, the bottom centre light, then both stick rings in three runs), and
-  the low-battery cutoff at 3400 mV.
+  LED 0, the bottom centre light, then both stick rings in three runs; LED 0
+  is active low, each channel lit 255 less than its number, which its device
+  tree's `led_active_low` tells the kernel), and the low-battery cutoff at
+  3400 mV.
 - NES Player 2 and the Link Cable over Wi-Fi. No Link Cable over a cable:
   the Brick's kernel has the USB host, but its AXP2202's Type-C logic is off
   (`pmu_usb_typec_used` 0 in TrimUI's tree), so usbrole never makes its port

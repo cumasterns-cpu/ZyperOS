@@ -257,38 +257,52 @@ for name in $(kernel_handhelds); do
 	device "$name$of" $configs -- "$pkgs" $blibs
 done
 
-# Mesa's own libraries among them (package mesa3d-px2, the Pixel 2's, the
-# R36S's and QEMU's) are only there when its meson options build them:
-# libGLESv1_CM gles1, libGLESv2 gles2, libEGL egl, libgbm gbm, each
-# "-D<option>=enabled" in the device's build of it (MESA3D_PX2_CONF_OPTS, not
-# the build machine's HOST_ one). 1.1.1's had -Dgles1=disabled, so no
-# libGLESv1_CM.so.1, and Return to Castle Wolfenstein, an OpenGL ES 1.1 port,
-# got no context at any mode ("Couldn't get a visual", an R36S).
+# Mesa's libraries among them (package mesa3d-px2, the Pixel 2's, the R36S's,
+# the G350's and QEMU's), and libglvnd's in front of it, are only there when
+# Mesa's meson options build what they need: libGLESv1_CM gles1, libGLESv2
+# gles2, libEGL egl, libgbm gbm, libOpenGL opengl, each "-D<option>=enabled"
+# ("-Dopengl=true") in the device's build of it (MESA3D_PX2_CONF_OPTS, not
+# the build machine's HOST_ one). libglvnd's libEGL, libGLES* and libOpenGL
+# only send each call on to Mesa, so for theirs Mesa is built as libglvnd's
+# vendor too (-Dglvnd=enabled where the image has libglvnd: libEGL_mesa and
+# its 50_mesa.json). 1.1.1's had -Dgles1=disabled, so no libGLESv1_CM.so.1,
+# and Return to Castle Wolfenstein, an OpenGL ES 1.1 port, got no context at
+# any mode ("Couldn't get a visual", an R36S). Until 1.1.2 none had libglvnd,
+# so no libOpenGL.so.0, and a port that asked SDL for desktop OpenGL got an
+# OpenGL ES 2.0 context from SDL2's KMSDRM, which made the window with ES
+# when it found no library for desktop GL.
 MESA_MK=$P/package/mesa3d-px2/mesa3d-px2.mk
 BL=$P/board/px2/ports-libs.txt
-# mesa_built MK LIST: each of LIST's mesa3d-px2 libraries built by MK's options
+# mesa_built MK LIST: each of LIST's mesa3d-px2 and libglvnd libraries built
+# by MK's options
 mesa_built() {
 	opts=$(sed -n '/^MESA3D_PX2_CONF_OPTS = /,/^$/p' "$1")
 	[ -n "$opts" ] || { echo "  FAIL $1 has no MESA3D_PX2_CONF_OPTS"; return; }
 	grep -v '^[[:space:]]*#' "$2" | while read -r so pkg opt who; do
-		[ "$pkg" = mesa3d-px2 ] || continue
+		case $pkg in mesa3d-px2 | libglvnd) ;; *) continue ;; esac
 		case $so in
-		libGLESv1_CM.*) m=gles1 ;;
-		libGLESv2.*) m=gles2 ;;
-		libEGL.*) m=egl ;;
-		libgbm.*) m=gbm ;;
+		libGLESv1_CM.*) m=-Dgles1=enabled ;;
+		libGLESv2.*) m=-Dgles2=enabled ;;
+		libEGL.*) m=-Degl=enabled ;;
+		libgbm.*) m=-Dgbm=enabled ;;
+		libOpenGL.*) m=-Dopengl=true ;;
 		*) echo "  FAIL $so: no word here of which of Mesa's options builds it"; continue ;;
 		esac
-		printf '%s\n' "$opts" | grep -q -- "-D$m=enabled" ||
-			echo "  FAIL $so needs -D$m=enabled in $1's MESA3D_PX2_CONF_OPTS ($who)"
+		printf '%s\n' "$opts" | grep -q -- "$m" ||
+			echo "  FAIL $so needs $m in $1's MESA3D_PX2_CONF_OPTS ($who)"
+		[ "$pkg" = libglvnd ] || continue
+		# Mesa as libglvnd's vendor, where the image has libglvnd
+		sed -n '/^ifeq ($(BR2_PACKAGE_LIBGLVND),y)$/,/^else$/p' "$1" |
+			grep -q '^MESA3D_PX2_CONF_OPTS += -Dglvnd=enabled$' ||
+			echo "  FAIL $so is libglvnd's, and $1 does not build Mesa as its vendor (-Dglvnd=enabled with BR2_PACKAGE_LIBGLVND) ($who)"
 	done
 }
 out=$(mesa_built "$MESA_MK" "$BL")
-nm=$(grep -v '^[[:space:]]*#' "$BL" | awk '$2 == "mesa3d-px2"' | grep -c .)
+nm=$(grep -v '^[[:space:]]*#' "$BL" | awk '$2 == "mesa3d-px2" || $2 == "libglvnd"' | grep -c .)
 if [ -z "$out" ] && [ "$nm" -gt 0 ]; then
-	ok "Mesa's options build each of its $nm libraries the ports load ($BL)"
+	ok "Mesa's options build what each of its and libglvnd's $nm libraries the ports load needs ($BL)"
 else
-	printf '%s\n' "${out:-  FAIL no mesa3d-px2 library in $BL}"
+	printf '%s\n' "${out:-  FAIL no mesa3d-px2 or libglvnd library in $BL}"
 	fails=$((fails + $(printf '%s\n' "${out:-x}" | grep -c .)))
 fi
 # Mesa as 1.1.1 built it, with no OpenGL ES 1: fails on libGLESv1_CM.so.1 alone
@@ -300,7 +314,44 @@ if printf '%s\n' "$out" | grep -q 'libGLESv1_CM.so.1 needs -Dgles1=enabled' &&
 else
 	fail "Mesa with -Dgles1=disabled did not fail on libGLESv1_CM.so.1 alone: $out"
 fi
+# Mesa with no desktop GL: fails on libOpenGL.so.0 alone
+sed 's/-Dopengl=true/-Dopengl=false/' "$MESA_MK" > "$D.mesa.mk"
+out=$(mesa_built "$D.mesa.mk" "$BL")
+if printf '%s\n' "$out" | grep -q 'libOpenGL.so.0 needs -Dopengl=true' &&
+	[ "$(printf '%s\n' "$out" | grep -c FAIL)" -eq 1 ]; then
+	ok "Mesa with no desktop GL (-Dopengl=false): fails on libOpenGL.so.0 alone"
+else
+	fail "Mesa with -Dopengl=false did not fail on libOpenGL.so.0 alone: $out"
+fi
+# Mesa as 1.1.2-rc.2 built it, never libglvnd's vendor: fails on each of
+# libglvnd's libraries the ports load
+grep -v -e '^ifeq ($(BR2_PACKAGE_LIBGLVND),y)$' -e '^MESA3D_PX2_CONF_OPTS += -Dglvnd=enabled$' \
+	"$MESA_MK" > "$D.mesa.mk"
+out=$(mesa_built "$D.mesa.mk" "$BL")
+nv=$(grep -v '^[[:space:]]*#' "$BL" | awk '$2 == "libglvnd"' | grep -c .)
+if [ "$(printf '%s\n' "$out" | grep -c 'is libglvnd.s, and .* does not build Mesa as its vendor')" -eq "$nv" ] &&
+	[ "$(printf '%s\n' "$out" | grep -c FAIL)" -eq "$nv" ] && [ "$nv" -gt 0 ]; then
+	ok "Mesa never built as libglvnd's vendor (1.1.2-rc.2's): fails on each of libglvnd's $nv"
+else
+	fail "Mesa never built as libglvnd's vendor did not fail on each of libglvnd's $nv: $out"
+fi
 rm -f "$D.mesa.mk"
+# The R36S's config as 1.1.2-rc.2 had it, with no libglvnd: fails on each of
+# libglvnd's libraries the ports load, libOpenGL.so.0 among them
+mkdir -p "$D.rc2"
+grep -v '^BR2_PACKAGE_LIBGLVND=y$' "$P/configs/r36s_defconfig" > "$D.rc2/r36s_defconfig"
+before=$fails
+device "the R36S as on 1.1.2-rc.2" "$D.rc2/r36s_defconfig" "$P/board/zyperos/zyperos.config" \
+	"$P/board/zyperos/ports.config" "$P/board/r36s/r36s.config" -- - "$BL" > "$D.rc2/out" 2>&1
+fails=$before
+if [ "$(grep -c 'needs BR2_PACKAGE_LIBGLVND=y' "$D.rc2/out")" -eq "$nv" ] &&
+	grep -q 'libOpenGL.so.0 needs BR2_PACKAGE_LIBGLVND=y' "$D.rc2/out" &&
+	[ "$(grep -c FAIL "$D.rc2/out")" -eq "$nv" ]; then
+	ok "the R36S's config as 1.1.2-rc.2 had it (no libglvnd): fails on each of libglvnd's $nv, libOpenGL.so.0 among them"
+else
+	fail "the R36S's config with no libglvnd did not fail on libglvnd's $nv alone: $(cat "$D.rc2/out")"
+fi
+rm -rf "$D.rc2"
 
 # The fragments as 1.1.1-rc.7 had them: the Brick's alone, with no pgrep or
 # pkill, fails on those two and names them; the Pixel 2's had both

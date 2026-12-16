@@ -13,8 +13,10 @@
     <string name="zy_step_action">할 일</string>
     <string name="zy_mode_erase">지우고 설치</string>
     <string name="zy_mode_erase_desc">새 카드에 최신 ZyperOS를 설치해요. 카드의 모든 데이터가 지워져요.</string>
+    <string name="zy_mode_erase_desc_own">새 카드에 ZyperOS %1$s 버전을 설치해요. 카드의 모든 데이터가 지워져요.</string>
     <string name="zy_mode_update">카드 업데이트</string>
     <string name="zy_mode_update_desc">이 기기의 ZyperOS 카드를 최신 ZyperOS로 업데이트해요. 게임, 세이브 데이터, 설정은 그대로 남아요.</string>
+    <string name="zy_mode_update_desc_own">이 기기의 ZyperOS 카드를 ZyperOS %1$s 버전으로 업데이트해요. 게임, 세이브 데이터, 설정은 그대로 남아요.</string>
     <string name="zy_mode_image">이미지 파일</string>
     <string name="zy_mode_image_desc">이 휴대폰에 있는 ZyperOS 이미지(.img 또는 .img.xz)를 써요. 카드의 모든 데이터가 지워져요.</string>
 
@@ -57,6 +59,7 @@
     <string name="zy_err_read_back">이미지의 부트 파티션을 다시 읽었더니 쓴 내용과 달랐어요(%1$s). 아무것도 쓰지 않았어요.</string>
     <string name="zy_err_checksum">다운로드를 확인할 수 없어요: %1$s. 다시 시도하세요. 아무것도 쓰지 않았어요.</string>
     <string name="zy_err_no_image">최신 ZyperOS 릴리스에 %1$s용 이미지가 없어요.</string>
+    <string name="zy_err_no_image_own">ZyperOS %1$s 버전에 %2$s용 이미지가 없어요.</string>
     <string name="zy_err_not_an_image">%1$s은(는) 카드 이미지가 아니에요. .img 또는 .img.xz 파일을 고르세요.</string>
     <string name="zy_err_other">문제가 생겼어요: %1$s. 아무것도 쓰지 않았어요.</string>
     <string name="zy_err_update_refused">아무것도 쓰지 않았어요. %1$s</string>

@@ -42,6 +42,10 @@ Then:
     one with a PICO-8 cart, each joined, then the game a FIFO and the cart a
     link to the system card, as an ext4 card can have them: A on each is
     refused, "couldn't start it", before any way it starts;
+  - a card with a port beside its folder (PortMaster's layout, its
+    port.json there) and PortMaster's script another system left: the port
+    joins the Ports shelf and the script does not; Delete Game on it asks,
+    its folders found on its own card; A starts its script there;
   - as the Pixel 2, whose profile has one slot, with the same card in the
     same state: nothing of it at all;
   - as the R36S on a system older than its ZyperOS folder, whose "has" line
@@ -187,6 +191,10 @@ def main():
         env = desk.card_env(card, None)
         (tmp / 'system').write_text('has cardslot\n')
         (tmp / 'system-old').write_text('has usbdrive hostapd\n')
+        # The launcher's flags (a port's request, its way back) in the
+        # walk's folder, never the computer's /tmp
+        (tmp / 'flags').mkdir()
+        env.update(ZYPEROS_FLAG_DIR=str(tmp / 'flags'))
         env.update(ZYPEROS_CARDSLOT_STATE=str(state), ZYPEROS_CARD2=str(c2),
                    ZYPEROS_SYSTEM_FILE=str(tmp / 'system'))
         env.pop('ZYPEROS_CARDSLOT_CTL', None)
@@ -398,6 +406,36 @@ def main():
             s.stop()
             game.unlink()
             game.parent.rmdir()
+
+        print('a card with a port beside its folder, and PortMaster\'s script another system left:')
+        ports = c2 / 'roms' / 'ports'
+        ports.mkdir()
+        shutil.copy(ROOT / 'tools/fixtures/ports/Star Farm.sh', ports)
+        shutil.copytree(ROOT / 'tools/fixtures/ports/starfarm', ports / 'starfarm')
+        (ports / 'PortMaster.sh').write_text('#!/bin/bash\n')
+        dw.write_whole(state, mounted('8888-FFFF'))
+        s = start('r36s', 'port')
+        w = s.walk
+        check(w.up() and dw.until(lambda: w.at(ASK), 20), 'the question for the card with a port')
+        w.press('a')
+        check(drawn(w, '4 games joined from the second card'),
+              '"4 games joined": its three and its port, not PortMaster\'s script')
+        check(dw.until(lambda: w.at('systems'), 10) and home_has(w, 'PRT') and w.step('a', 'games') and
+              w.to('right', 'Star Farm', 'games', most=40), 'on the Ports shelf, its port Star Farm')
+        check(w.step('x', 'Star Farm') and drawn(w, 'Second Card'), 'X: the Card row says Second Card')
+        check(w.to('down', 'Delete Game', most=24) and w.step('a', 'Delete Game', 'Cancel'),
+              'Delete Game asks: its folders found on the second card, by its port.json there')
+        check(w.step('b', 'Star Farm') and w.step('b', 'games', 'Star Farm'), 'Cancel, and back on the shelf')
+        w.press('a')
+        want = f'port: {ports / "Star Farm.sh"}'
+        check(dw.until(lambda: want in s.log.read_text(errors='replace'), 10),
+              'A: the port starts from its script on the second card')
+        s.stop()
+        shutil.rmtree(ports)
+        # The port never ran: no way back into its shelf for the next start
+        for f in (tmp / 'flags').iterdir():
+            f.unlink()
+        (card / 'ZyperOS/.last').unlink(missing_ok=True)
 
         print('as the pixel2, one slot, the same card in:')
         dw.write_whole(state, mounted('5555-AAAA'))

@@ -34,6 +34,9 @@ typedef struct {
 	int      cursor, count;
 	float    top_from, top_to, plate_from, plate_to;
 	uint32_t moved;
+	/* The held Up or Down's repeat the move came on (gl_info's `every`):
+	 * its glide as much shorter (repeat_paced, src/keyrepeat.h) */
+	unsigned every;
 	snaprest details;
 } gl_motion;
 
@@ -89,6 +92,16 @@ typedef struct {
 	/* Entry i's art badge (src/artbadge.h): what it is, on a shelf of
 	 * kinds (MP4's All); NULL, or AB_NONE for i, for none */
 	int (*badge_of)(void *ctx, int i);
+	/* The time between the repeats of the Up or Down held (in_held_every),
+	 * 0 for a press: a list held goes faster the longer it is held, and
+	 * the plate and the window glide as much quicker, on their row before
+	 * the next repeat as every list's are (DESIGN.md 11.3). Faster than
+	 * REPEAT_RATE_MS, the focused entry's card is `peek`'s, the one in
+	 * hand, and none is asked: a cover put on costs 5 ms of a frame on the
+	 * Pixel 2, and at two frames a row it cost every other frame for a
+	 * card seen for two (DESIGN.md 11.39) */
+	unsigned every;
+	cf_tex_fn peek;
 } gl_info;
 
 /* Reset to the cursor, with no motion: a shelf opened, a folder changed */

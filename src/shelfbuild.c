@@ -1690,6 +1690,9 @@ static struct {
 } g_shown[CFG_MAX_SYSTEMS];
 static int g_nshown;
 static int g_saved_extra;     /* the file's shelves for folders no system has */
+/* The start's games the file had no added time for (src/savedlib.h): the
+ * check after it reads theirs off the card and writes the file again */
+static int g_saved_unknown;
 static SDL_atomic_t g_lib_gen;  /* one more at every scan: a check older is moot */
 static SDL_mutex *g_save_lock;
 
@@ -1927,6 +1930,7 @@ int scan_all_from(app *a, saved_lib *saved, bool save)
 	 * card: a check of it begun before still counts (shelves_card2_rebuild) */
 	if (!g_card2_only) SDL_AtomicIncRef(&g_lib_gen);
 	g_nshown = 0;
+	g_saved_unknown = 0;
 	for (int i = 0; i < a->sys.count; i++) {
 		sysview *v = &a->view[i];
 		system_cfg *sc = &a->sys.systems[i];
@@ -1951,6 +1955,12 @@ int scan_all_from(app *a, saved_lib *saved, bool save)
 		} else if (!kept) {
 			lib_scan_listing(P_ROMS, sc->folder, sc->exts, &v->list);
 		}
+		/* The file's games with no added time yet, before the entries
+		 * that are no games of the card (PortMaster's, Splore's) */
+		if (kept)
+			for (int k = 0; k < v->list.count; k++)
+				g_saved_unknown += !v->list.items[k].card &&
+				                   v->list.items[k].added == LIB_ADDED_UNKNOWN;
 		if (pm) pm_listing_add(&v->list);
 		if (sp) splore_listing_add(&v->list);
 		digest = lib_listing_digest(&v->list);
@@ -1980,12 +1990,22 @@ int scan_all_from(app *a, saved_lib *saved, bool save)
 	if (save) {
 		savedlib_row rows[CFG_MAX_SYSTEMS];
 		char path[LIB_PATH];
+		saved_lib old;
+		bool had;
 		int n = 0;
 
-		for (int i = 0; i < a->sys.count && n < CFG_MAX_SYSTEMS; i++, n++)
+		/* The added times the file had, kept for the games still there:
+		 * a listing read off the card has none (src/savedlib.h) */
+		saved_path(path, sizeof path);
+		had = savedlib_load(path, ZYPEROS_VERSION, &old);
+		for (int i = 0; i < a->sys.count && n < CFG_MAX_SYSTEMS; i++, n++) {
+			if (had)
+				savedlib_fill_added(&old, a->sys.systems[i].folder, a->sys.systems[i].exts,
+				                    sys_games(&a->view[i]));
 			rows[n] = (savedlib_row){ a->sys.systems[i].folder, a->sys.systems[i].exts,
 			                          sys_games(&a->view[i]) };
-		saved_path(path, sizeof path);
+		}
+		if (had) savedlib_free(&old);
 		if (g_save_lock) SDL_LockMutex(g_save_lock);
 		if (!savedlib_write(path, ZYPEROS_VERSION, rows, n))
 			fprintf(stderr, "saved library: could not write %s\n", path);
@@ -2110,7 +2130,7 @@ lib_check *lib_check_begin(void)
 	if (!g_save_lock) g_save_lock = SDL_CreateMutex();
 	c->gen = SDL_AtomicGet(&g_lib_gen);
 	c->n = g_nshown;
-	c->rewrite = g_saved_extra > 0;
+	c->rewrite = g_saved_extra > 0 || g_saved_unknown > 0;
 	_Static_assert(sizeof c->fresh[0].folder == sizeof g_shown[0].folder &&
 	               sizeof c->fresh[0].exts == sizeof g_shown[0].exts, "the same fields");
 	for (int k = 0; k < c->n; k++) {
@@ -2190,10 +2210,26 @@ void lib_check_run(lib_check *c)
 	}
 	if (c->rewrite) {
 		savedlib_row rows[CFG_MAX_SYSTEMS];
+		saved_lib old;
+		bool had;
 
-		for (int k = 0; k < c->n; k++)
-			rows[k] = (savedlib_row){ c->fresh[k].folder, c->fresh[k].exts, &c->fresh[k].list };
+		/* Each game's added time (src/savedlib.h): the file's where it had
+		 * one, read off the card for the rest - every game once, after the
+		 * update that brought the field, then the new ones alone. Here,
+		 * behind the home, so no start has to before its first frame. */
 		saved_path(path, sizeof path);
+		had = savedlib_load(path, ZYPEROS_VERSION, &old);
+		for (int k = 0; k < c->n; k++) {
+			game_list *l = &c->fresh[k].list;
+
+			if (had) savedlib_fill_added(&old, c->fresh[k].folder, c->fresh[k].exts, l);
+			for (int i = 0; i < l->count; i++)
+				if (l->items[i].added == LIB_ADDED_UNKNOWN)
+					l->items[i].added = lib_added(P_ROMS, c->fresh[k].folder,
+					                              l->items[i].file, l->items[i].dir);
+			rows[k] = (savedlib_row){ c->fresh[k].folder, c->fresh[k].exts, l };
+		}
+		if (had) savedlib_free(&old);
 		SDL_LockMutex(g_save_lock);
 		/* Not over a rescan's: the card may have changed since this read it */
 		if (SDL_AtomicGet(&g_lib_gen) == c->gen &&

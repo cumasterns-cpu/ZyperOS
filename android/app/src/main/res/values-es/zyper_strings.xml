@@ -13,8 +13,10 @@
     <string name="zy_step_action">Qué hacer</string>
     <string name="zy_mode_erase">Borrar e instalar</string>
     <string name="zy_mode_erase_desc">El ZyperOS más reciente en una tarjeta nueva. Se borra todo lo que hay en la tarjeta.</string>
+    <string name="zy_mode_erase_desc_own">ZyperOS %1$s en una tarjeta nueva. Se borra todo lo que hay en la tarjeta.</string>
     <string name="zy_mode_update">Actualizar tarjeta</string>
     <string name="zy_mode_update_desc">El ZyperOS más reciente en la tarjeta ZyperOS de esta consola. Tus juegos, partidas y ajustes se conservan.</string>
+    <string name="zy_mode_update_desc_own">ZyperOS %1$s en la tarjeta ZyperOS de esta consola. Tus juegos, partidas y ajustes se conservan.</string>
     <string name="zy_mode_image">Archivo de imagen</string>
     <string name="zy_mode_image_desc">Una imagen de ZyperOS en este celular (.img o .img.xz). Se borra todo lo que hay en la tarjeta.</string>
 
@@ -57,6 +59,7 @@
     <string name="zy_err_read_back">La partición de arranque de la imagen no se leyó igual que se escribió (%1$s). No se escribió nada.</string>
     <string name="zy_err_checksum">No se puede comprobar la descarga: %1$s. Inténtalo de nuevo. No se escribió nada.</string>
     <string name="zy_err_no_image">La versión más reciente de ZyperOS no tiene una imagen para %1$s.</string>
+    <string name="zy_err_no_image_own">ZyperOS %1$s no tiene una imagen para %2$s.</string>
     <string name="zy_err_not_an_image">%1$s no es una imagen de tarjeta. Elige un archivo .img o .img.xz.</string>
     <string name="zy_err_other">Algo salió mal: %1$s. No se escribió nada.</string>
     <string name="zy_err_update_refused">No se escribió nada. %1$s</string>

@@ -10,9 +10,10 @@ zy_clone= picks one, and U-Boot lays it on the clone tree with "fdt apply".
 Each board's lines are below as its stock tree has them (dArkOSen-R36S,
 djparentx/dArkOSen-R36S at 28f5427f7ae953ee6e813618705baf569fef0f27, MIT,
 boot/dtb/clone/*/rk3326-r36s-linux.dtb; the K36's and the R36 Ultra's own,
-rk3326-evb-lp3-v12-linux.dtb, with their sticks' channels and orientation
-from lcdyk0517/arkos4clone at de38c910be11d9de9e287db0e80eecab5523ca24, MIT,
-boot/dArkOS/consoles/k36/ and r36ultra/), written out here by hand, apart
+rk3326-evb-lp3-v12-linux.dtb, and the R36S-V12 EE clone's, rf3536k3ka.dtb,
+with their sticks' channels and orientation from lcdyk0517/arkos4clone at
+de38c910be11d9de9e287db0e80eecab5523ca24, MIT, boot/dArkOS/consoles/k36/,
+r36ultra/ and "clone type1 panel1"/), written out here by hand, apart
 from the script that makes the overlays, so a change to either shows.
 
   r36s-clone-check.py
@@ -31,7 +32,8 @@ from the script that makes the overlays, so a change to either shows.
       dArkOSen-R36S's folders, below), the same bytes as the one here.
   r36s-clone-check.py --vendor DIR --sticks DIR
       The same for the boards whose stock trees are their vendors' own (the
-      K36's and the R36 Ultra's, in DIR as their folders below), with
+      K36's, the R36 Ultra's and the R36S-V12 EE clone's, in DIR as their
+      folders below), with
       arkos4clone's boot/dArkOS/consoles/ for their sticks.
 """
 import argparse
@@ -78,8 +80,9 @@ BOTH = LEFT + ['invert-absrx', 'invert-absry']
 # (mAh); the panel's init commands and mode. An overlay that serves several
 # boards has a name of its own, and the other boards' folders, whose trees
 # give the same overlay but for the lines that name the trees (also). A
-# board on its vendor's stock tree (vendor) has it under that folder, and
-# its sticks' tree (sticks) in arkos4clone's consoles; one with no second
+# board on its vendor's stock tree (vendor) has it under that folder (as
+# VENDOR_FILE, or its own file name), and its sticks' tree (sticks) in
+# arkos4clone's consoles; one with no second
 # card slot (slot False) has its sdio turned off, or set up for the Wi-Fi
 # chip soldered there: an RK915 (wifi, its host-wake line), as
 # board/r36s/dts/rk3326-rk915.dtsi sets the slot up.
@@ -121,6 +124,23 @@ BOARDS = {
                   reset=P('gpio3 PB7'), switch=P('gpio0 PB5'), rail=None, sticks=P('gpio2 PB4'),
                   amp=P('gpio3 PA7'), card=CLASSD_AMP, mah=2353, init=24,
                   mode='30000 640,150,50,150 480,20,6,12'),
+    # The R36S-V12 EE clone (an R36S clone on the K36's board, printed
+    # R36S-V12 2023-08-18 too), Panel 1: the K36 Panel 1's lines and panel,
+    # its own battery, and its right stick NOT turned round. The board comes
+    # both ways: arkos4clone has a tree for each ("clone type1 panel1", the
+    # left stick turned alone, and "clone type1 panel1 invert", all four, as
+    # its K36 tree), and nothing on the board tells them apart. A unit that
+    # ran k36p1 on 1.1.2-rc.2 ran its right stick the wrong way on both axes
+    # (the same unit, with the left turned alone, on 1.1.2-rc.1: right).
+    # Its stock tree's file is rf3536k3ka.dtb. The third EE clone Panel 1
+    # tree, Stock (P1) (from handhelds.wiki), names another battery (1848
+    # mAh)
+    'eep1': dict(stock='R36S EE-Clone/Stock (P1) [E93995] (2025)', name='R36S-V12 EE clone Panel 1',
+                 also=['R36S EE-Clone/Stock (P1) [Indian] (shared by Nico Angelis)'], vendor=True,
+                 file='rf3536k3ka.dtb', sticks_tree='clone type1 panel1/rk3326-r36s-type1-panel1-linux.dtb',
+                 inverts=LEFT, reset=P('gpio3 PB7'), switch=P('gpio0 PB5'), rail=None, sticks=P('gpio2 PB4'),
+                 amp=P('gpio3 PA7'), card=CLASSD_AMP, mah=2808, init=24,
+                 mode='30000 640,150,50,150 480,20,6,12'),
     'k36p4': dict(stock='K36/Stock (Panel4)', name='K36 Panel 4', vendor=True,
                   sticks_tree='k36/rk3326-k36-linux.dtb', inverts=BOTH,
                   reset=P('gpio3 PB7'), switch=P('gpio0 PB5'), rail=None, sticks=P('gpio2 PB4'),
@@ -699,7 +719,8 @@ def check_stock(stock, vendor=False, sticks=None):
             if b.get('vendor', False) != vendor:
                 continue
             extra = ['--sticks', os.path.join(sticks, b['sticks_tree'])] if vendor else []
-            src = os.path.join(stock, b['stock'], file)
+            own = b.get('file', file)
+            src = os.path.join(stock, b['stock'], own)
             if not check(os.path.isfile(src), '%s is there' % os.path.relpath(src, stock)):
                 continue
             out = os.path.join(t, 'clone-%s.dtbo' % oid)
@@ -711,9 +732,9 @@ def check_stock(stock, vendor=False, sticks=None):
             check(same, 'clone-%s.dts: the same as r36s-panel.py --clone makes%s' % (
                 oid, (': ' + r.stderr.strip()) if r.returncode else ''))
             # All but the line that names the stock tree
-            body = lambda t: [l for l in t.splitlines() if not l.endswith(file + ')')]
+            body = lambda t: [l for l in t.splitlines() if not l.endswith(own + ')')]
             for other in b.get('also', []):
-                src = os.path.join(stock, other, file)
+                src = os.path.join(stock, other, own)
                 out = os.path.join(t, 'also.dtbo')
                 r = subprocess.run([sys.executable, '-I', PANEL_PY, '--clone', src, out, b['name']] + extra,
                                    capture_output=True, text=True)

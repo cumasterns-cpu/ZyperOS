@@ -79,6 +79,9 @@ typedef struct {
 	float    top_from, top_to;     /* the first row in sight, in rows */
 	float    fx_from, fy_from;     /* the ring's cell when its glide began */
 	uint32_t moved, ring_moved;
+	/* The held Up or Down's repeat the move came on (gg_info's `every`):
+	 * its glides as much shorter (repeat_paced, src/keyrepeat.h) */
+	unsigned every;
 	ds_focus_weights fw;           /* each cover's weight in the focus's glide */
 	/* The shelf's shape: the one kept for it, or measured from its covers
 	 * as they arrive, until it settles (GG_SETTLE_MS after it opened, or
@@ -142,6 +145,11 @@ typedef struct {
 	/* Entry i's art badge (src/artbadge.h): what it is, on a shelf of
 	 * kinds (MP4's All); NULL, or AB_NONE for i, for none */
 	int (*badge_of)(void *ctx, int i);
+	/* The time between the repeats of the Up or Down held (in_held_every),
+	 * 0 for a press: the grid's rows held go faster the longer they are
+	 * held, and the window, the ring and the covers' weights glide as much
+	 * quicker, as every list's do (DESIGN.md 11.3) */
+	unsigned every;
 } gg_info;
 
 /* Reset to the cursor, with no motion and no shape: a shelf opened, a

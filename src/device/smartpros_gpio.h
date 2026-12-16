@@ -12,7 +12,7 @@
  *     AXP2202's, none a GPIO;
  *   - the pads' power, PK12 and PK16, and the LEDs' enable, PK18, held high
  *     by gpio hogs, as TrimUI's trimui_inputd drives them; PH12, the motor's
- *     line, held low as TrimUI's start script sets it;
+ *     power, the vibrator's fixed regulator, high only while it plays;
  *   - the speaker's amplifier (PH6), the card's detect (PF6), the panel's
  *     reset (PD22);
  *   - the AIC8800's: its power and chip enables (PL7, PM5), Wi-Fi's (PM1)
@@ -25,7 +25,7 @@ static const dev_gpio SMARTPROS_GPIO[] = {
 	{ 332, "PK12", "left pad power", DEV_GPIO_POWER,  true,  false, DEV_PULL_NONE, "gpio-hog",  IN_NONE },
 	{ 336, "PK16", "right pad power", DEV_GPIO_POWER, true,  false, DEV_PULL_NONE, "gpio-hog",  IN_NONE },
 	{ 338, "PK18", "led power",      DEV_GPIO_LIGHTS, true,  false, DEV_PULL_NONE, "gpio-hog",  IN_NONE },
-	{ 236, "PH12", "motor",          DEV_GPIO_POWER,  true,  false, DEV_PULL_NONE, "gpio-hog",  IN_NONE },
+	{ 236, "PH12", "vcc-vibrator",   DEV_GPIO_POWER,  true,  false, DEV_PULL_NONE, "regulator-fixed", IN_NONE },
 	{ 230, "PH6",  "pa-pin-0",       DEV_GPIO_OTHER,  true,  false, DEV_PULL_NONE, "sunxi codec", IN_NONE },
 	{ 166, "PF6",  "sdc0 cd",        DEV_GPIO_OTHER,  false, true,  DEV_PULL_UP,   "sunxi-mmc", IN_NONE },
 	{ 118, "PD22", "panel reset",    DEV_GPIO_OTHER,  true,  false, DEV_PULL_NONE, "panel-dsi", IN_NONE },

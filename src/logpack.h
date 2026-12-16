@@ -8,6 +8,7 @@
 /* The logs, packed to send to whoever is helping: every boot's zyperos.log,
  * usb.log (the USB port's last plugs, src/usblog.h), wifi.log and
  * wifi.log.1 (the Wi-Fi supplicant's joins and drops, on the Pixel 2),
+ * syncthing.log (Sync's engine's own, src/syncd.c, its end),
  * card-check.txt (what the card check after a dirty power-off found, from
  * plastron's datapart), crash-*.txt (a panic's or a reset's report, from
  * plastron's crashlog), an about.txt the caller writes, the ports' own logs
@@ -37,7 +38,20 @@ void logpack_mask_word(const char *word, char *out, size_t n);
  * `ssid="name"`), whatever it is, by where it stands: a forgotten network is
  * no longer a saved one, and the supplicant escapes some characters.
  * `cap` is the buffer's size; a line that would outgrow it is cut. */
+#define LOGPACK_SECRETS_MAX 128   /* the most names a caller hands over, every one used */
 void logpack_mask_line(char *line, size_t cap, const char *const *secrets, int n);
+/* One line of Syncthing's log (syncthing.log), masked in place after
+ * logpack_mask_line: it names the devices it knows and the ones that offered
+ * themselves, by ID and name, and the addresses it reached them at. Names
+ * come in the secrets (the caller adds Sync's devices'); IDs and addresses
+ * by their shape, since an offer names a device nobody added: every whole
+ * device ID (eight groups of seven base32 characters joined by dashes) and
+ * every short one a key that names a device gives (device=ABCDEFG) or that
+ * follows the word (Device ABCDEFG), cut as
+ * logpack_mask_word cuts a name; every IPv4 address "x.x.x.x" and every
+ * IPv6 one, with its zone, "x:x". Its words, versions, folders and errors
+ * stay: they are why it is in the pack. */
+void logpack_mask_syncthing(char *line, size_t cap);
 
 /* The system log as logread prints it (`raw`), cut down to what a pack is
  * for and masked, into `out` (always NUL-terminated): only the lines of

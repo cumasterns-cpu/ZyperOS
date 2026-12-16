@@ -16,10 +16,14 @@ CHECKS += check-portlibs
 #| fails): each option set in its Buildroot config, each BusyBox applet's set in the BusyBox
 #| fragments its defconfig lists (the ports' own, `board/zyperos/ports-busybox.fragment`, last), and
 #| each package in its package list, and the Brick's fragments as on 1.1.1-rc.7 fail on pgrep and
-#| pkill; the Pixel 2's GPU libraries (`board/px2/ports-libs.txt`, Mesa's, OpenGL ES 1.1 for Return
-#| to Castle Wolfenstein among them) held for every handheld on the Pixel 2's system (the R36S, the
-#| G350), each one built by Mesa's meson options (`package/mesa3d-px2`), and Mesa as 1.1.1 built it,
-#| with no OpenGL ES 1, fails on libGLESv1_CM.so.1; then plastron's `scripts/ports-libs.sh`, which
+#| pkill; the Pixel 2's GPU libraries (`board/px2/ports-libs.txt`, Mesa's and libglvnd's in front of
+#| it, OpenGL ES 1.1 for Return to Castle Wolfenstein and libOpenGL.so.0, desktop OpenGL with no GLX
+#| for the ports that ask SDL for it, among them) held for every handheld on the Pixel 2's system (the
+#| R36S, the G350), each one built by Mesa's meson options (`package/mesa3d-px2`), Mesa built as
+#| libglvnd's vendor for libglvnd's, and Mesa as 1.1.1 built it, with no OpenGL ES 1, fails on
+#| libGLESv1_CM.so.1, Mesa with no desktop GL on libOpenGL.so.0, Mesa never libglvnd's vendor and the
+#| R36S's config with no libglvnd (1.1.2-rc.2's) on each of libglvnd's four; then plastron's
+#| `scripts/ports-libs.sh`, which
 #| its release runs over the built Pixel 2 image, over made-up roots: all there passes, one missing,
 #| a link to nothing or a command that is no program fails and names it, 1.1.0-rc.6's image without
 #| libevdev.so.2 and libbz2.so.1.0, 1.1.0's without libudev.so.1 and zip, and the Brick's 1.1.1-rc.7

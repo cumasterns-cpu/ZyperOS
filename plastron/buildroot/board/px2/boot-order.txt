@@ -39,8 +39,9 @@ bin/dmesg
 needs usr/share/zyperos/card/ZyperOS/diatom
 needs usr/share/zyperos/card/ZyperOS/zyperos.elf
 
-# The launcher's start: the clock's zone, the sound, then the display, whose
-# driver Mesa's EGL loads
+# The launcher's start: the clock's zone, the sound, then the display:
+# libglvnd's EGL, which reads Mesa's vendor file and loads Mesa's EGL, which
+# loads the driver
 usr/share/zoneinfo/posix/America/New_York
 usr/share/alsa/alsa.conf
 etc/asound.conf
@@ -51,6 +52,8 @@ usr/share/alsa/pcm/dsnoop.conf
 usr/share/alsa/pcm/hdmi.conf
 usr/share/alsa/ctl/default.conf
 usr/lib/libEGL.so.1
+usr/share/glvnd/egl_vendor.d/50_mesa.json
+usr/lib/libEGL_mesa.so.0
 usr/lib/libgbm.so.1
 usr/lib/gbm/dri_gbm.so
 usr/lib/libGLESv2.so.2

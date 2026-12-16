@@ -511,7 +511,13 @@ void menu_panel(app *a, const char *heading, const menu_row *rows,
 	/* MENU's tabs are one list in pieces: a tab whose rows have no values
 	 * (About) is laid out as the others are, not centered */
 	if (g_menu_tabs) two_col = true;
-	for (i = 0; i < n; i++) {
+	/* Each row's width, for a panel sized to its rows. One of a width
+	 * given (fixed_w) measures none: the width is set below whatever they
+	 * say, and every row measured every frame was every label and value
+	 * through the font again once the list had more than the text memo
+	 * holds (64): Search Games' 51 results held, frames of 50 ms on the
+	 * Pixel 2, and thousands of them seconds a frame */
+	for (i = 0; fixed_w <= 0 && i < n; i++) {
 		int w;
 
 		if (!rows[i].label) continue;          /* a rule measures nothing */

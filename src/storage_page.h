@@ -83,13 +83,19 @@ typedef struct {
 	const char *const *foot_keys;
 	const char *const *foot_words;
 	int nfoot;
+	/* The time between the repeats of the Up or Down held (in_held_every),
+	 * 0 for a press: the list held goes faster the longer it is held, and
+	 * the fill and the window glide as much quicker, as every list's do
+	 * (DESIGN.md 11.3) */
+	unsigned every;
 } sp_page;
 
-/* Where the list is: the focus fill and the window, gliding to the cursor */
+/* Where the list is: the focus fill and the window, gliding to the cursor;
+ * `every`, the held repeat the last move came on (repeat_paced) */
 typedef struct {
 	int sel;
 	float fill_from, fill_to, top_from, top_to;
-	unsigned t0, sel_at;
+	unsigned t0, sel_at, every;
 	bool ready;
 } sp_motion;
 

@@ -9,18 +9,16 @@
  *
  * The best first: a title that starts with what was typed, then titles where
  * each word starts a word, then any title it is in, then the file name only;
- * ties by title. MENU > Search Games (main.c's search_screen) types the query
- * on the on-screen keyboard and shows the list; A starts the game.
+ * ties by title. MENU > Search Games (src/search_screen.c) types the query
+ * on the on-screen keyboard and lists every game it finds, best first; A
+ * starts the game. A long list is crossed as every list is: held, Up and
+ * Down go faster the longer they are held (DESIGN.md 11.3).
  *
  * Pure, so tools/search-check.c holds it on a build machine. */
 #ifndef ZYPEROS_SEARCH_H
 #define ZYPEROS_SEARCH_H
 
 #include <stddef.h>
-
-/* The most results shown; a query that finds more says how many, so the
- * player types another letter rather than scroll through hundreds. */
-#define SR_SHOWN 30
 
 /* One game a search can find: its shelf and place there, and what to match */
 typedef struct {

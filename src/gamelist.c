@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "gamelist.h"
+#include "keyrepeat.h"   /* repeat_paced: a held list's glide */
 
 #include "artbadge_draw.h"
 
@@ -99,9 +100,16 @@ static float lerp_out(float from, float to, uint32_t since)
 	return from + (to - from) * ds_out(k);
 }
 
+/* How far into its glide the motion is at `now`, as at the one pace: a move
+ * made on a quicker repeat glides as much quicker (repeat_paced) */
+static uint32_t gl_since(const gl_motion *m, uint32_t now)
+{
+	return repeat_paced(now - m->moved, m->every);
+}
+
 bool gl_moving(const gl_motion *m, uint32_t now)
 {
-	return m->set && now - m->moved < DS_MS_MOVE &&
+	return m->set && gl_since(m, now) < DS_MS_MOVE &&
 	       (m->top_from != m->top_to || m->plate_from != m->plate_to);
 }
 
@@ -109,15 +117,15 @@ bool gl_moving(const gl_motion *m, uint32_t now)
  * A jump of more than a row - a letter, a page, round past an end - shows the
  * place it lands at and a short glide into it, as the cover row's jumps do,
  * so no row races past. */
-static void gl_follow(gl_motion *m, int cursor, int count, uint32_t now)
+static void gl_follow(gl_motion *m, int cursor, int count, unsigned every, uint32_t now)
 {
 	float top, plate;
 	int to;
 
 	if (!m->set || m->count != count) { gl_reset(m, cursor, count); return; }
 	if (m->cursor == cursor) return;
-	top = lerp_out(m->top_from, m->top_to, now - m->moved);
-	plate = lerp_out(m->plate_from, m->plate_to, now - m->moved);
+	top = lerp_out(m->top_from, m->top_to, gl_since(m, now));
+	plate = lerp_out(m->plate_from, m->plate_to, gl_since(m, now));
 	to = gl_window(cursor, count, (int)lroundf(m->top_to));
 	if (abs(cursor - m->cursor) > 1) {
 		int dir = cursor > m->cursor ? 1 : -1;
@@ -131,6 +139,7 @@ static void gl_follow(gl_motion *m, int cursor, int count, uint32_t now)
 	m->plate_to = (float)cursor;
 	m->cursor = cursor;
 	m->moved = now;
+	m->every = every;
 }
 
 /* A game's mark: a little card, the theme's **surface** with an **edge**,
@@ -214,7 +223,10 @@ static void gl_row(SDL_Renderer *r, const gl_info *in, void *ctx, int i, int y,
 		next = ui_pingpong_wait(ui_text_width(f, name) - room, phase);
 		if (next < *wait) *wait = next;
 	} else {
-		char fit[512];
+		/* LB_LINE, the most ui_fit_text remembers: with 512 every row's
+		 * name was measured with the font again every frame, 7 to 13 ms
+		 * of a frame on the Pixel 2 on a run of long names ("The ...") */
+		char fit[LB_LINE];
 
 		ui_fit_text(f, name, fit, sizeof fit, room);
 		ui_text(r, f, fit, nx, ui_cap_y(f, cy), -1, ink);
@@ -457,10 +469,10 @@ uint32_t gl_draw(gl_motion *m, SDL_Renderer *r, const gl_info *in,
 	SDL_GetRenderDrawBlendMode(r, &blend);
 	SDL_GetRenderDrawColor(r, &red, &green, &blue, &alpha);
 	SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
-	gl_follow(m, in->cursor, in->count, now);
+	gl_follow(m, in->cursor, in->count, in->every, now);
 	if (gl_moving(m, now)) wait = 0;
-	top = lerp_out(m->top_from, m->top_to, now - m->moved);
-	plate = lerp_out(m->plate_from, m->plate_to, now - m->moved);
+	top = lerp_out(m->top_from, m->top_to, gl_since(m, now));
+	plate = lerp_out(m->plate_from, m->plate_to, gl_since(m, now));
 
 	/* The heading and the count, as the cover row has them (games_frame) */
 	const shelf_frame sf = games_frame();
@@ -516,7 +528,9 @@ uint32_t gl_draw(gl_motion *m, SDL_Renderer *r, const gl_info *in,
 	if (in->count > 0) {
 		int w = 0, h = 0;
 		float cb = 1, down;
-		SDL_Texture *t = texture(ctx, in->cursor, &w, &h, &cb);
+		/* held faster than the first pace: the card in hand, none asked */
+		const bool fast = in->every && in->every < REPEAT_RATE_MS && in->peek;
+		SDL_Texture *t = fast ? in->peek(ctx, in->cursor, &w, &h, &cb) : texture(ctx, in->cursor, &w, &h, &cb);
 		int games = in->folder_of ? in->folder_of(ctx, in->cursor) : 0;
 		float k = in->snap && in->snap_k > 0 && in->snap_w > 0 && in->snap_h > 0
 		        ? fminf(in->snap_k, 1) : 0;

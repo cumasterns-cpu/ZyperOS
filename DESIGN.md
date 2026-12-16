@@ -1167,7 +1167,8 @@ its right, its count under it in **support**; the foot at 720: MENU and
 START, the place, SELECT (below). **Up** and **Down** move a row, to the system
 nearest the place where the column started, so Down then Up comes back to the
 same system (Down from the last column over a short row lands on its last
-system), stopping at the top and the foot with the edge sound; **Left** and
+system), stopping at the top and the foot with the edge sound, and held
+sooner the longer they are held, as a list's rows (11.3); **Left** and
 **Right** step, a press going round the ends and a held one stopping at the
 first or the last system with the edge sound once, as a list's does;
 **L1** and **R1** jump a screenful, or to the last (first) system where less is left, and from the last a press goes round to the first and a held one stops (a list's page, 11.3).
@@ -1201,7 +1202,8 @@ jump the same way, by what MENU > System Order (11.29) says: with release
 date, three systems, as L1/R1 do; with A to Z, **Down** goes to the first
 system of the next letter and **Up** to the first of the cursor's own letter,
 or of the one before when it is already there. They come round past the ends
-as L1/R1 do, in the same motion and sounds. Favorites, which the order puts
+as L1/R1 do, in the same motion and sounds, and held they keep the one pace:
+a jump along a row, not a list's step (11.3). Favorites, which the order puts
 first, and Ports, which it puts last, are a group each, so a letter never
 swallows them and they keep the places the order gives them. The letter is the
 first letter or digit of the system's name, worked out from the names in
@@ -1551,9 +1553,17 @@ for its first second, every 50 ms to 2 s, and every 30 ms after: 10, 20 and
 and a new hold starts slow again. The focus fill and the list's give glide
 in **quick** made as much shorter, so they are on the row before the next
 repeat. One clock, `repeat_list_rate` and `repeat_glide` (src/keyrepeat.h),
-under `in_repeat`; `check-listhold` holds it. The game lists keep the one
-pace (`in_repeat_even`): the home, the shelf and Storage's list, which go
-further on a hold their own way, and the keyboard's grid. *(2026-12-12)*
+under `in_repeat`; `check-listhold` holds it. Every list, the game lists
+too: a shelf's List and the rows of its Grid (11.39, 11.47), the rows of
+the home's Grid (11.1) and Storage's list (11.32), a row at a time, their
+window, focus and covers' weights gliding as much quicker
+(`repeat_paced`, the same rule for a glide timed from its start);
+`check-listhold-games` holds them in the launcher. What is not a list keeps
+the one pace (`in_repeat_even`): a jump along a row that goes round (Up and
+Down on the home's Spotlight and Gallery and on the cover row, a group or a
+letter at a time), and the keyboard's grid. *(2026-12-12; the game lists
+2026-12-13: any list held goes faster the same way, so Storage's held
+letter and five-row steps are gone.)*
 
 **A list's page goes by the same rule.** Where L1 and R1 page a list - the
 shelf's list (11.39) and grid (11.47), the home's Grid (11.1), the
@@ -4632,7 +4642,12 @@ its parts and a rule (the Hotkeys list's kind, 11.3):
 - **Color**: Theme Accent, the theme's own accent and followed when Theme's
   Accent changes, then the ten accents by Theme's names (3.5). No free color
   picker. A dot in the color before the value, as Theme's Accent row has
-  one. Its list on A.
+  one. Its list on A. The LEDs give the light the screen does: the gauge
+  takes the color as the screen draws it (sRGB) and turns each channel into
+  the light it stands for before it scales it, as an LED's channel is light
+  itself. Sent as plain numbers, every channel under the brightest got too
+  much light and each color went paler, towards white (1.1.2-rc.2 on a
+  Smart Pro).
 - **Effect**: Off (as it ships: dark at rest, as the lights always were),
   Steady, or Breathe (dim to bright and back in 4 s, a step every 100 ms,
   never quite dark). Its list on A, a note under each choice.
@@ -5109,19 +5124,13 @@ a system's page. Each list keeps its order, as Sort By keeps a shelf's: the
 card's, each system's by its tag, each media folder's. Under the list at the
 right, on the more-rows mark's line, X's glyph and the order it is now
 ("Size", "A to Z", "Last Played") in **meta** **text-dim**: the button and
-what it is, as the keyboard's action row names its keys (11.5). A press of
-Up or Down is a row. Held, once it repeats, each repeat goes further: in A to
-Z a letter, the first row of the next initial, or of its own and then the one
-before, as the shelf's letter jump does (`home_letter_held`); in Size and
-Last Played, which are in no letter order, five rows. The clock is every
-list's (90 ms after 300 ms); what a repeat covers grows the longer it is
-held, as MP4's seek does (`repeat_stage`): twice as far from a second, four
-times from three. A held step stops at the end, and the end it comes to
-plays **edge** once, as in every list (`home_held_step`). The
-recommendations, Delete Video Snaps and Other Files are a letter of their
-own. *(2026-11-22: held up and down skip by letter; 2026-11-26: held and
-sorted by size, they scroll faster, five at a time. Last Played steps as
-Size does: mine.)*
+what it is, as the keyboard's action row names its keys (11.5). Up or Down
+is a row, pressed or held, as in every list: held, sooner the longer it is
+held (11.3), stopping at the end with **edge** once. *(2026-11-22 to
+2026-12-13 a held step went further instead, a letter in A to Z and five
+rows in the other orders, twice as far from a second and four times from
+three; 2026-12-13: any list held goes faster the same way, a row at a
+time.)*
 
 The page is a base, as MP4's shelf is: MENU's panel leaves over it as it
 opens, and a panel opened on it - a question, "Deleting...", a result - comes
@@ -6279,7 +6288,15 @@ turning View moves only the middle:
   past the ends; **a held Up or Down stops at the end** with the edge
   sound once, and the next press goes round, as every list's does (11.3)
   and the home's Grid's *(my pick in the List View lab, 2026-11-23; before,
-  a held Down ran from the last game to the first and on)*. L1 and R1 page
+  a held Down ran from the last game to the first and on)*. Held, Up and
+  Down go faster the longer they are held, as every list's (11.3), the
+  plate and the window gliding as much quicker *(2026-12-13)*. Held faster
+  than the first pace, the focused game's cover on the right is drawn if
+  it is in hand and none is asked, as its snap waits for the let-go: a
+  cover put on costs about 5 ms of a frame on the Pixel 2, and at two
+  frames a row it cost every other frame, for a cover seen for two. The
+  one the hold slows or stops on is asked at once, the newest first
+  (src/texload.h). L1 and R1 page
   by the same rule: eight rows on, or to the end, then a press round and a
   held one stopping (11.3's list page). The grid's Left
   and Right step the same way (11.47); the cover row and the Video view's
@@ -7364,7 +7381,9 @@ last cover with the edge sound once, as a list's does and the home's Grid's
 (11.1; my pick in the List View lab, 2026-11-23, for the shelf's list and
 grid alike); Up and Down a row, stopping at the top and the
 foot with the edge sound, Down from over a short last row landing on its
-last cover; L1 and R1 a screenful in the same column, or to the last (first)
+last cover, and held sooner the longer they are held, as a list's rows
+(11.3; the window, the ring and the covers' weights gliding as much
+quicker, 2026-12-13); L1 and R1 a screenful in the same column, or to the last (first)
 cover where less is left, and from the last a press round to the first and
 a held one stopping there, so a grid that fits on one screen gets its two
 ends (`gg_page`, a list's page, 11.3). The four directions are
@@ -11500,8 +11519,22 @@ or `Roms` folder in any case, else its top (ArkOS's second card); each
 system's folder there by the shelves' own rule (src/folderpick.h), ZyperOS's
 while it has games, else the EmulationStation folder with the most
 (ROCKNIX's `gba`). Nothing is moved or renamed. A system with games on the
-second card alone has its shelf on the home. Ports, MP4 and Downloads stay
-the system card's.
+second card alone has its shelf on the home. MP4 and Downloads stay the
+system card's.
+
+**Its ports** join the Ports shelf as its other games do: the scripts at
+the top of its Ports folder (`ports`, `Ports` or `ROMS/Ports`), each
+started from its own card. PortMaster and the runtimes every port runs on
+stay the system card's, so PortMaster's own script on the second card (one
+another system left) is never listed. A port finds its folder beside its
+script: PortMaster's control.txt takes `$directory`, which a port's script
+names its folder by (`GAMEDIR="/$directory/ports/<folder>"`), from the
+script's own path, the second card's games root for a port there and
+`roms` (the system card's) for every other, as PortMaster's own control.txt
+does on a system with ports on two cards; `$controlfolder` is the system
+card's PortMaster for both (res/portmaster/control.txt). Delete Game and
+Storage read a port's port.json and script on its own card, never through
+a link or a FIFO there.
 
 **The same game on both cards** (the same system, the same launch path under
 each card's folder, in any case) shows once: the system card's copy, which is

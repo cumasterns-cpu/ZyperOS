@@ -6,6 +6,7 @@
 #include "card2lib.h"
 #include "card2io.h"
 #include "folderpick.h"
+#include "portinfo.h"
 #include "sheet.h"
 #include "i18n.h"
 
@@ -115,7 +116,7 @@ bool card2_listing_read(const systems_cfg *s, const char *sys_roms, const char *
 		card2_shelf sh, *grown;
 		int keep = 0, cap_both = 0;
 
-		if (!strcmp(sc->core, "port") || !strcmp(sc->tag, CARD2_MP4_TAG) || !sc->home[0]) continue;
+		if (!strcmp(sc->tag, CARD2_MP4_TAG) || !sc->home[0]) continue;
 		memset(&sh, 0, sizeof sh);
 		snprintf(sh.tag, sizeof sh.tag, "%s", sc->tag);
 		snprintf(sh.sys_folder, sizeof sh.sys_folder, "%s", sc->folder);
@@ -126,15 +127,36 @@ bool card2_listing_read(const systems_cfg *s, const char *sys_roms, const char *
 		home = roms_dirs_find(&dirs, sc->home);
 		lib_folder_choose(root, "card2", root, sc->tag, home ? home : sc->home,
 		                  sc->es, sc->exts, &dirs, sh.folder, sizeof sh.folder, &sh.list, &unread);
+		/* What was left out of its folder, and what the folder takes, as
+		 * the system card's scan says it: a game on the card and not on
+		 * the shelf has its reason in the log */
+		if (sh.list.skipped > 0) {
+			char names[LIB_SKIPS_SHOWN * (LIB_NAME + 4)] = "";
+			int shown = sh.list.skipped < LIB_SKIPS_SHOWN ? sh.list.skipped : LIB_SKIPS_SHOWN;
+
+			for (int k = 0; k < shown; k++) {
+				size_t at = strlen(names);
+
+				snprintf(names + at, sizeof names - at, "%s\"%s\"", k ? ", " : "", sh.list.skipped_eg[k]);
+			}
+			fprintf(stderr, "card2: %-16s left out %d in %s (it takes %s): %s%s\n", sc->tag,
+			        sh.list.skipped, sh.folder, sc->exts[0] ? sc->exts : "anything", names,
+			        sh.list.skipped > shown ? ", and more" : "");
+		}
 		if (sh.list.count <= 0) {
 			lib_free(&sh.list);
 			continue;
 		}
-		/* The games the system card has too, kept apart */
+		/* The games the system card has too, kept apart. On the Ports
+		 * shelf, PortMaster's own script is no port: PortMaster and the
+		 * runtimes every port runs on are the system card's
+		 * (src/portinfo.h), and a copy another system left here is
+		 * never started. */
 		for (int k = 0; k < sh.list.count; k++) {
 			game_entry *e = &sh.list.items[k];
 
 			e->card = 1;
+			if (!strcmp(sc->core, "port") && pi_runtime(e->file)) continue;
 			if (on_system_card(sys_roms, sh.sys_folder, e->file)) {
 				unsigned long long *b;
 				char path[LIB_PATH * 3];
@@ -151,6 +173,13 @@ bool card2_listing_read(const systems_cfg *s, const char *sys_roms, const char *
 			keep++;
 		}
 		sh.list.count = keep;
+		/* PortMaster's script alone: no port there */
+		if (!keep && !sh.both.count) {
+			lib_free(&sh.list);
+			lib_free(&sh.both);
+			free(sh.both_bytes);
+			continue;
+		}
 		grown = realloc(out->shelves, (size_t)(out->count + 1) * sizeof *grown);
 		if (!grown) {
 			lib_free(&sh.list);

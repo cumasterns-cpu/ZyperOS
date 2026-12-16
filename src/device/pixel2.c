@@ -695,6 +695,17 @@ bool plat_video_init(void)
 		fprintf(stderr, "display mode: %s\n", SDL_GetError());
 		return false;
 	}
+	/* The window's GL is OpenGL ES 2.0's, the renderer's (opengles2, above),
+	 * from the window's first load of it. SDL's KMSDRM loads the GL library
+	 * when it makes the window, for the context SDL is asked for, which is
+	 * desktop OpenGL 2.1 where SDL2 is built with OpenGL (plastron's, for the
+	 * ports) and the system has a library for it (libglvnd's libOpenGL): the
+	 * GLES2 renderer would then take the window down with its GBM device and
+	 * make it again, for an ES context. Where the system has no desktop GL,
+	 * SDL fell back to ES 2.0 itself, as ZyperOS always started. */
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
 	panel_w = mode.w;
 	panel_h = mode.h;
 	panel_turn = panel_h > panel_w ? -90 : 0;

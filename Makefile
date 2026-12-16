@@ -1502,6 +1502,12 @@ build-native/tween-check: tools/tween-check.c src/tween.c src/tween.h src/design
 check-listhold: build-native/listhold-check
 	@./build-native/listhold-check
 
+# The game lists held in the real launcher (desk mode): a shelf's List and
+# Grid, the home's Grid and Storage's list at a list's top pace, the cover
+# row's and Spotlight's jumps at the one pace
+check-listhold-games: native
+	@python3 tools/listhold-games-check.py
+
 build-native/listhold-check: tools/listhold-check.c src/keyrepeat.h src/menu.c src/menu.h \
                              src/tween.c src/tween.h src/uisound.c src/uisound.h \
                              src/audioout.c src/audioout.h src/design.h $(I18N_SRC) FORCE

@@ -434,12 +434,26 @@ fn find(card_id: &str, size: u64) -> Result<cards::Card, String> {
 /// A new folder for a download, made fresh with a name nobody can guess and
 /// open only to this user: nothing else on the computer can have made it
 /// first or put its own file in place of the one that was checked, before
-/// the write reads it (as root, through the helper, on Linux, where the
-/// temporary folder is shared). Removed with what is in it after the write.
-fn private_dir() -> Result<PathBuf, String> {
+/// the write reads it (as root, through the helper, on Linux). Removed with
+/// what is in it after the write.
+///
+/// It is in the app's own cache folder (`cache`, where the closed files are
+/// kept), on the disk, and only without one in the temporary folder. On
+/// Linux that is /tmp, often a tmpfs in memory with a quota for each user:
+/// an image of a few hundred megabytes saved there stopped at "Disk quota
+/// exceeded" (1.1.2-rc.2), while the same image chosen as a file wrote.
+fn private_dir(cache: Option<&Path>) -> Result<PathBuf, String> {
     use std::hash::{BuildHasher, Hasher};
     let random = std::collections::hash_map::RandomState::new().build_hasher().finish();
-    let dir = std::env::temp_dir().join(format!("zyperos-installer-{}-{random:016x}", std::process::id()));
+    let base = match cache {
+        Some(c) => {
+            let d = c.join("downloads");
+            std::fs::create_dir_all(&d).map_err(|e| format!("Making a folder for the download: {e}"))?;
+            d
+        }
+        None => std::env::temp_dir(),
+    };
+    let dir = base.join(format!("zyperos-installer-{}-{random:016x}", std::process::id()));
     let mut builder = std::fs::DirBuilder::new();
     #[cfg(unix)]
     std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
@@ -454,6 +468,7 @@ fn private_dir() -> Result<PathBuf, String> {
 fn source(
     device: cards::Device,
     local: Option<PathBuf>,
+    cache: Option<&Path>,
     progress: &mut dyn FnMut(writer::Progress),
     cancel: &AtomicBool,
 ) -> Result<(PathBuf, Option<PathBuf>), String> {
@@ -475,7 +490,7 @@ fn source(
         None => {
             let latest = release::latest()?;
             let asset = latest.asset(device.image())?;
-            let dir = private_dir()?;
+            let dir = private_dir(cache)?;
             match release::download(&latest, asset, &dir, progress, &cancelled) {
                 Ok(path) => (path, Some(dir)),
                 Err(e) => {
@@ -589,7 +604,7 @@ fn write(
         games_volume(&card)?;
     }
     let pm_file = portmaster.then(|| portmaster_file(cache, progress, cancel)).transpose()?;
-    let (path, folder) = source(device, local, progress, cancel)?;
+    let (path, folder) = source(device, local, cache, progress, cancel)?;
     let result = closed_files(device, &path, cache, progress, cancel).and_then(|closed| {
         // Found again after the download, which can take minutes: still
         // there, still the same card
@@ -965,8 +980,8 @@ mod tests {
 
     #[test]
     fn a_download_folder_is_new_and_private() {
-        let a = super::private_dir().unwrap();
-        let b = super::private_dir().unwrap();
+        let a = super::private_dir(None).unwrap();
+        let b = super::private_dir(None).unwrap();
         assert_ne!(a, b, "a name of its own each time");
         #[cfg(unix)]
         {
@@ -975,5 +990,24 @@ mod tests {
         }
         std::fs::remove_dir(&a).unwrap();
         std::fs::remove_dir(&b).unwrap();
+    }
+
+    /// The download goes into the app's cache folder, on the disk, never the
+    /// temporary folder when there is a cache: Linux's /tmp is often memory
+    /// with a quota, which a download outgrew (1.1.2-rc.2)
+    #[test]
+    fn a_download_goes_into_the_apps_cache() {
+        let cache = std::env::temp_dir().join(format!("zyperos-installer-cache-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&cache);
+        let a = super::private_dir(Some(&cache)).unwrap();
+        let b = super::private_dir(Some(&cache)).unwrap();
+        assert_eq!(a.parent(), Some(cache.join("downloads").as_path()), "in the cache, not {}", a.display());
+        assert_ne!(a, b, "a name of its own each time");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(std::fs::metadata(&a).unwrap().permissions().mode() & 0o777, 0o700);
+        }
+        std::fs::remove_dir_all(&cache).unwrap();
     }
 }

@@ -69,11 +69,18 @@ Diatom's.
   https://github.com/rockchip-linux/kernel (develop-5.10), compiled into
   U-Boot's FSP_INIT patch, and the order they go in from Rockchip's U-Boot's
   `dmc_fsp.c` (GPL-2.0-or-later).
-- **Mesa** (MIT and others), https://mesa3d.org: OpenGL ES for the Mali GPU,
-  through Panfrost, 26.2.6 as released (`package/mesa3d-px2/`). Its build
-  also builds Mesa's own compilers for the build machine, with LLVM and
-  clang there, for Panfrost's precompiled GPU programs; none of them goes
-  into the image.
+- **Mesa** (MIT and others), https://mesa3d.org: OpenGL ES and desktop
+  OpenGL for the Mali GPU, through Panfrost, 26.2.6 as released
+  (`package/mesa3d-px2/`). Its build also builds Mesa's own compilers for
+  the build machine, with LLVM and clang there, for Panfrost's precompiled
+  GPU programs; none of them goes into the image.
+- **libglvnd** (its own MIT-style license, with Apache-2.0 Khronos headers,
+  MIT parts and uthash's BSD license),
+  https://gitlab.freedesktop.org/glvnd/libglvnd: 1.7.0 as released,
+  Buildroot's package, with EGL and OpenGL ES and no GLX. Its libEGL,
+  libGLES* and libOpenGL (desktop OpenGL with no X11) stand in front of
+  Mesa and send each call to it. The R36S's and the G350's images have it
+  too, with the same Mesa.
 - **rtl8188eu** (GPL-2.0), https://github.com/benetti-engineering/rtl8188eu:
   Realtek's driver for the RTL8188EU USB Wi-Fi adapters, which the ZyperOS
   image loads for them in place of the kernel's rtl8xxxu, since it can be an

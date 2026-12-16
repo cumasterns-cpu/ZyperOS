@@ -28,7 +28,7 @@ vi = Tìm: %s
 ko = 검색: %s
 
 [search.found]
-note = The note under the list: how many games were found (all of them are in the list)
+note = The note under the list: how many games were found (every one is in the list)
 en.one = %d game
 en.other = %d games
 zh-Hans = %d 个游戏
@@ -45,19 +45,6 @@ it.one = %d gioco
 it.other = %d giochi
 vi = %d trò chơi
 ko = 게임 %d개
-
-[search.some_of]
-note = The note under the list when more games match than it shows: the first %d is how many are shown, the second how many match (always more than one)
-en = %d of %d games: type more to narrow
-zh-Hans = %d / %d 个游戏：多输入一些可缩小范围
-es = %d de %d juegos: escribe más para acotar
-pt-BR = %d de %d jogos: digite mais para refinar
-fr = %d jeux sur %d\u00a0: précisez la recherche
-de = %d von %d Spielen: weitertippen zum Eingrenzen
-ja = %d / %d 件：さらに入力して絞り込めます
-it = %d di %d giochi: scrivi altro per restringere
-vi = %d / %d trò chơi: gõ thêm để thu hẹp
-ko = %d / %d개·더 입력해 범위를 줄이세요
 
 [search.none]
 note = A message when no game matches: %s is what was typed

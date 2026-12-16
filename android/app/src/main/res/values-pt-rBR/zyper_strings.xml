@@ -13,8 +13,10 @@
     <string name="zy_step_action">O que fazer</string>
     <string name="zy_mode_erase">Apagar e instalar</string>
     <string name="zy_mode_erase_desc">O ZyperOS mais recente em um cartão novo. Tudo no cartão é apagado.</string>
+    <string name="zy_mode_erase_desc_own">ZyperOS %1$s em um cartão novo. Tudo no cartão é apagado.</string>
     <string name="zy_mode_update">Atualizar cartão</string>
     <string name="zy_mode_update_desc">O ZyperOS mais recente no cartão ZyperOS deste console. Seus jogos, saves e configurações ficam.</string>
+    <string name="zy_mode_update_desc_own">ZyperOS %1$s no cartão ZyperOS deste console. Seus jogos, saves e configurações ficam.</string>
     <string name="zy_mode_image">Arquivo de imagem</string>
     <string name="zy_mode_image_desc">Uma imagem do ZyperOS neste celular (.img ou .img.xz). Tudo no cartão é apagado.</string>
 
@@ -57,6 +59,7 @@
     <string name="zy_err_read_back">A partição de boot da imagem não foi lida de volta como gravada (%1$s). Nada foi gravado.</string>
     <string name="zy_err_checksum">Não foi possível conferir o download: %1$s. Tente de novo. Nada foi gravado.</string>
     <string name="zy_err_no_image">A versão mais recente do ZyperOS não tem imagem para %1$s.</string>
+    <string name="zy_err_no_image_own">O ZyperOS %1$s não tem imagem para %2$s.</string>
     <string name="zy_err_not_an_image">%1$s não é uma imagem de cartão. Escolha um arquivo .img ou .img.xz.</string>
     <string name="zy_err_other">Algo deu errado: %1$s. Nada foi gravado.</string>
     <string name="zy_err_update_refused">Nada foi gravado. %1$s</string>

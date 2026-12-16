@@ -935,14 +935,37 @@ static void rest(void)
 	CHECK(!bits && l.rest && l.rgb == 0xff8000 && l.scale == 1000 && l.glow == GLOW_MEDIUM,
 	      "off the cable, nothing to say: the rest colour, steady");
 	lights_frame_text(&m, bits, &l, text, sizeof text);
-	CHECK(!strcmp(text, "281400 281400 281400 281400 281400\n"), "orange at 40: %s", text);
+	CHECK(!strcmp(text, "280900 280900 280900 280900 280900\n"), "orange at 40, its green as light: %s", text);
 	l.unlit = 2;
 	lights_frame_text(&m, bits, &l, text, sizeof text);
-	CHECK(!strcmp(text, "281400 281400 000000 000000 000000\n"), "a zone turned off stays dark: %s", text);
+	CHECK(!strcmp(text, "280900 280900 000000 000000 000000\n"), "a zone turned off stays dark: %s", text);
 	c.glow = GLOW_HIGH;
 	l = look_at(&c, &s, 0, 0, &bits);
 	lights_frame_text(&m, bits, &l, text, sizeof text);
-	CHECK(!strcmp(text, "3c1e00 3c1e00 3c1e00 3c1e00 3c1e00\n"), "High: the brightest channel 60: %s", text);
+	CHECK(!strcmp(text, "3c0d00 3c0d00 3c0d00 3c0d00 3c0d00\n"), "High: the brightest channel 60: %s", text);
+	/* The colour is the screen's, sRGB: each channel the light its number
+	 * stands for, so an LED shows what the screen does. The red accent
+	 * (ff7a70) at Medium is 40 8 6, not its numbers' 40 19 18, which paled
+	 * it towards white; a grey stays grey, a channel at the brightest stays
+	 * the level, and one at 0 dark */
+	{
+		static const struct { unsigned rgb; const char *want; } light[] = {
+			{ 0xff7a70, "280806" }, { 0x74b0ff, "071128" }, { 0xb59bff, "120d28" },
+			{ 0xbef23c, "172802" }, { 0x808080, "282828" }, { 0x0000ff, "000028" },
+			{ 0x010000, "280000" }, { 0xff0101, "280000" },
+		};
+		struct lights_look one = l;
+
+		one.glow = GLOW_MEDIUM;
+		one.scale = 1000;
+		one.unlit = 0;
+		for (unsigned i = 0; i < sizeof light / sizeof light[0]; i++) {
+			one.rgb = light[i].rgb;
+			lights_frame_text(&m, 0, &one, text, sizeof text);
+			CHECK(!strncmp(text, light[i].want, 6), "%06x at Medium as light: %.6s, not %s", light[i].rgb,
+			      text, light[i].want);
+		}
+	}
 	/* The FN switch's Lights Off ("dark on"): the rest colour goes dark
 	 * too, and comes back at "dark off" */
 	lights_line(&s, &c, "dark on", 0);

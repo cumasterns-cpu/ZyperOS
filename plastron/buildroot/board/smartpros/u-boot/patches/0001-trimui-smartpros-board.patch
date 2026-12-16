@@ -3,10 +3,14 @@ From: plastron
 Date: Sat, 12 Dec 2026 12:00:00 -0300
 Subject: [PATCH] The TrimUI Smart Pro S (TG5050: A523, LPDDR4, AXP717): a
  device tree with what U-Boot needs (the SD card, the PMIC, the serial
- port; the eMMC left out on purpose) and its defconfig: the DRAM values of
- TrimUI's own boot0 (its dram_para, the same words as sys_config.fex's) at
- 1200 MHz, DCDC2 at 920 mV and DCDC3 at 1.1 V as TrimUI's boot0 leaves
- them, and the Brick's boot: boot.scr from the card's first partition
+ port; the eMMC left out on purpose) and its defconfig: LPDDR4 at 1200 MHz
+ with the DRAM values mainline's A523 boards boot with (the Radxa Cubie
+ A5E's and the Avaota A1's), not the ones in TrimUI's boot0 header: with
+ those (TPR6, TPR10, TPR11, TPR12) mainline's A523 driver fails this
+ board's DRAM test ("DRAM test failure", 0 MiB) and SPL stops there, the
+ panel dark, as a TG5050's serial console showed; with these it finds its
+ 1 GiB and boots. DCDC2 at 920 mV and DCDC3 at 1.1 V as TrimUI's boot0
+ leaves them, and the Brick's boot: boot.scr from the card's first partition
  (FAT), and when it is not there or returns, slot a's uncompressed kernel,
  initramfs and device tree. U-Boot records its own timings in the device
  tree it hands Linux (bootstage); the serial port runs at 1.5 Mbaud,
@@ -15,10 +19,10 @@ Subject: [PATCH] The TrimUI Smart Pro S (TG5050: A523, LPDDR4, AXP717): a
 ---
 diff --git a/configs/trimui-smartpros_defconfig b/configs/trimui-smartpros_defconfig
 new file mode 100644
-index 0000000..aacc40a
+index 0000000..7df38ee
 --- /dev/null
 +++ b/configs/trimui-smartpros_defconfig
-@@ -0,0 +1,49 @@
+@@ -0,0 +1,48 @@
 +CONFIG_ARM=y
 +CONFIG_ARCH_SUNXI=y
 +CONFIG_DEFAULT_DEVICE_TREE="allwinner/sun55i-a523-trimui-smart-pro-s"
@@ -29,11 +33,10 @@ index 0000000..aacc40a
 +CONFIG_DRAM_SUNXI_ODT_EN=0x84848484
 +CONFIG_DRAM_SUNXI_TPR0=0x80808080
 +CONFIG_DRAM_SUNXI_TPR1=0x06060606
-+CONFIG_DRAM_SUNXI_TPR2=0x1f090503
-+CONFIG_DRAM_SUNXI_TPR6=0x3a000000
-+CONFIG_DRAM_SUNXI_TPR10=0x862f3333
-+CONFIG_DRAM_SUNXI_TPR11=0xc0c0bbbf
-+CONFIG_DRAM_SUNXI_TPR12=0x35352f31
++CONFIG_DRAM_SUNXI_TPR6=0x38000000
++CONFIG_DRAM_SUNXI_TPR10=0x802f3333
++CONFIG_DRAM_SUNXI_TPR11=0xc7c5c4c2
++CONFIG_DRAM_SUNXI_TPR12=0x3533302f
 +CONFIG_MACH_SUN55I_A523=y
 +CONFIG_R_I2C_ENABLE=y
 +CONFIG_ENV_VARS_UBOOT_CONFIG=y
