@@ -78,7 +78,7 @@ grep -q '^project(mGBA C)$' CMakeLists.txt || { echo "!! CMakeLists edit failed"
 # loads, and dies at dlopen with "undefined symbol: crc32".
 docker run --rm -v "$SRC:/src" mgba-xbuild bash -lc '
 set -e
-HARD="-D_FORTIFY_SOURCE=2 -fstack-protector-strong -O2"
+HARD="-D_FORTIFY_SOURCE=2 -fstack-protector-strong -O2 -fno-lto"
 cmake -S /src -B /src/bl -DBUILD_LIBRETRO=ON -DSKIP_LIBRARY=ON \
   -DCMAKE_SYSTEM_NAME=Linux -DCMAKE_SYSTEM_PROCESSOR=aarch64 \
   -DCMAKE_C_COMPILER=aarch64-linux-gnu-gcc -DCMAKE_BUILD_TYPE=Release \
