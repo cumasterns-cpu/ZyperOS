@@ -564,7 +564,7 @@ de = Erfolge
 ja = 実績
 it = Obiettivi
 vi = Thành tích
-ko = 도전 과제
+ko = Achievements
 
 [downloads.w_cover]
 note = One of what a game lacks, in "Missing: cover, names" (downloads.missing_list). Lower case where the language writes it so mid-sentence.
@@ -616,7 +616,7 @@ de = Erfolge
 ja = 実績
 it = obiettivi
 vi = thành tích
-ko = 도전 과제
+ko = Achievements
 
 [downloads.missing_list]
 note = Under a system's games: what the game under the cursor lacks. %s is a list with commas ("cover, names").

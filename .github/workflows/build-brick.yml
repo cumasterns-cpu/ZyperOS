@@ -32,6 +32,9 @@ jobs:
           done
       # 없는 2종(gpsp, mednafen_supergrafx)만 작은 코어 빌드로 채우고,
       # 실패하면 두 번째 코어 선택지만 빼고 완성부터 한다
+      - uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
       - run: |
           if ! sh mk/build-small-cores.sh --missing; then
             echo "small cores failed: dropping gpsp/supergrafx second-core rows"

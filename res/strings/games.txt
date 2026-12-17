@@ -38,7 +38,7 @@ de = Erfolge %d / %d
 ja = 実績 %d / %d
 it = Obiettivi %d / %d
 vi = Thành tích %d / %d
-ko = 도전 과제 %d / %d
+ko = Achievements %d / %d
 
 [games.resume]
 note = The hint by A: it goes on from where the game was left

@@ -180,7 +180,7 @@ cp "$ROOT/TRADEMARK.md" "$OUT/Licenses/ZyperOS-TRADEMARK.md"
 cp "$ROOT/LICENSES/MIT-TortOS.txt" "$OUT/Licenses/"
 # ...and the Open Font License of the font that is on the card for itself,
 # Caveat, which its license says goes with it
-cp "$ROOT/res/fonts/OFL-NotoSansKR.txt" "$OUT/Licenses/"
+cp "$ROOT/res/fonts/OFL-Pretendard.txt" "$OUT/Licenses/"
 cp "$ROOT/LICENSES/OFL-Caveat.txt" "$OUT/Licenses/"
 # ...and the licenses of the menu music's tracks, which it names
 for f in "$ROOT"/res/bgm/LICENSE-*.txt; do

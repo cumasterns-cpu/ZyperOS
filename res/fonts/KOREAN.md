@@ -1,10 +1,6 @@
 # Korean UI faces
 
-The Regular and Bold TrueType subsets retain all 11,172 modern Hangul
-syllables, available jamo, and Korean UI characters. They are derived from
-Noto Sans KR v2.002 and named ZyperOS Korean UI. See OFL-NotoSansKR.txt for
-the license and korean-fonts.json for the exact source and output hashes.
-
-To regenerate with the licensed variable font and fontTools, run
-`python3 tools/korean-font.py /path/to/NotoSansKR-VF.ttf`. The fontTools
-dependency is build-only; the runtime opens the committed TrueType files.
+ko-menu.ttf is Pretendard Regular and ko-title.ttf is Pretendard SemiBold,
+copied unchanged (both cover all 11,172 modern Hangul syllables). See
+OFL-Pretendard.txt for the license and korean-fonts.json for the exact
+hashes. The runtime opens the committed TrueType files.

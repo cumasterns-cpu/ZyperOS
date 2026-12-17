@@ -1,16 +1,17 @@
 {
-  "source_sha256": "018174e8cdd366aff67c8d366c7dc806a7babbe7f2819fc23b00d59f7b8353d0",
-  "source_url": "https://github.com/notofonts/noto-cjk",
+  "source_url": "https://github.com/orioncactus/pretendard",
   "faces": {
     "ko-menu.ttf": {
+      "source": "Pretendard-Regular.ttf",
       "weight": 400,
-      "bytes": 2997120,
-      "sha256": "2cd62317145d42767f3a6de77d6e3df2adec44506645a73a003211dc46c57a27"
+      "bytes": 2725828,
+      "sha256": "6d0af5258997aec7354a6e340fc2325ba321c410ca48b3af858c8c3d6e92a324"
     },
     "ko-title.ttf": {
-      "weight": 700,
-      "bytes": 2996428,
-      "sha256": "966bbf7b662caaad40f8a7eb4bfb2d410f3645eb0c6bf0000672638a4ec24b33"
+      "source": "Pretendard-SemiBold.ttf",
+      "weight": 600,
+      "bytes": 2671468,
+      "sha256": "5e1c548732af70873103066c16e1369b9a8a871f0b38c321a1d5bc73e43cea2d"
     }
   }
 }

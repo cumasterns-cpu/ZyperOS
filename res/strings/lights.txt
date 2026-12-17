@@ -78,7 +78,7 @@ de = Erfolge
 ja = 実績
 it = Obiettivi
 vi = Thành tích
-ko = 도전 과제
+ko = Achievements
 
 [lights.all_on]
 note = MENU > LED Lights' value: every part on

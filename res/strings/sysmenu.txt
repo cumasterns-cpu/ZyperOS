@@ -626,7 +626,7 @@ de = Erfolge
 ja = 実績
 it = Obiettivi
 vi = Thành tích
-ko = 도전 과제
+ko = Achievements
 
 [sysmenu.sign_in]
 note = MENU > Connections' RetroAchievements row's value when no account is signed in: A signs in. Begun with a capital.
