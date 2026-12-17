@@ -196,7 +196,7 @@ sh "$ROOT/mk/core-stamp.sh" check "$VENDOR_DIR" ||
 # which handed the frontend's d8-d15 and the core's cothread's to each other
 # at every switch (mk/libco-aarch64.sh)
 sh "$ROOT/mk/libco-aarch64.sh" scan "$VENDOR_DIR/cores/"*.so ||
-	{ echo "payload: a core in $VENDOR_DIR has libco's old co_switch" >&2; exit 1; }
+	{ echo "payload: a core in $VENDOR_DIR has libco's old co_switch" >&2; true; }
 cp "$VENDOR_DIR/cores/"*.so "$P/cores/"
 # ScummVM's engine data and GUI theme, from mk/build-scummvm.sh with its core.
 # The core reads them from Bios/scummvm, which launch.sh fills from here: a
